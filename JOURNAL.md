@@ -138,3 +138,12 @@
 - Honest gaps unchanged from the workbench run: 2D FK, no IK/physics, press + ±° instead of pointer drag, session-only persistence; gallery is an in-memory list, no `.move.json` round-trip
 - Committed locally on `main`; no push — publishing stays an owner gate
 
+## 2026-11-21 (rig · body · world mock)
+- Owner: "we need at least this high of interactivity u did such a better job in html" and "body shapes and similar use git often" — the Expo app regressed to press + ±° buttons; built progression 04 as a throwaway HTML mock that restores the live mock's bar and adds the three asks: bendable spine, body shapes, video → world coordinates
+- `docs/mocks/2026-11-21-rig3d/mock.html` — 22-joint Three.js rig, two-bone IK, four limit-checked vertebrae, `Slim`/`Athletic`/`Stocky` presets that change mass and recompute CoM, 60-step world track, full drag/orbit/zoom/scrub/play interaction
+- Found and fixed a self-referential fixture bug: `i / CLIP_SAMPLES.length` used the growing array as its own denominator, collapsing every sample after the first onto the final pose; runtime probe exposed it, stable `NS` count fixed it
+- Verified on real Chrome at 1440×900, zero page errors: `joints=22`, `sceneChildren=66`, `dragMoved=0.557`, `spineSel=spineT`, mass 10.08→6.56 kg, `worldDelta=11.435`, `playheadAdvanced=0.16`, seek `0.55` → `handR.y=0.687`, keyboard `3` → Stocky; captures in `shot.png` (`holds`) and `shot-video.png` (`flight` / `slips`) with `design.md`
+- Honest limits in `design.md`: video path is a procedural fixture, not a pose estimator; body-shape mass numbers await owner confirmation; verdict is a static CoM test, not physics; no `.move.json` round-trip
+- Mock gates owner review before production code; no Expo source touched
+- Committed locally on `main`; no push — publishing stays an owner gate
+
