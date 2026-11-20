@@ -27,7 +27,7 @@ function formatAngle(value: number): string {
 const STATUS_COPY: Readonly<Record<TestStatus, string>> = {
   untested: 'Untested · press Test',
   stale: 'Pose changed · re-test',
-  passed: 'Tested · this pose holds',
+  passed: 'Tested · limits pass',
   failed: 'Tested · this pose fails',
 };
 
@@ -51,7 +51,7 @@ export function Inspector({
   const fraction = limit
     ? Math.min(1, Math.max(0, (value - limit.min) / (limit.max - limit.min)))
     : 0;
-  const infeasible = verdict.status === 'infeasible';
+  const blocked = verdict.status !== 'limits ok';
 
   return (
     <View style={{ flex: 1, gap: theme.space[4] }}>
@@ -87,7 +87,7 @@ export function Inspector({
                 left: `${fraction * 100}%`,
                 width: theme.layout.focusRingWidth,
                 height: 12,
-                backgroundColor: infeasible ? theme.colors.accent : theme.colors.text,
+                backgroundColor: blocked ? theme.colors.accent : theme.colors.text,
               }}
             />
             <View
@@ -96,7 +96,7 @@ export function Inspector({
                 left: 0,
                 width: `${fraction * 100}%`,
                 height: theme.layout.hairline,
-                backgroundColor: infeasible ? theme.colors.accent : theme.colors.borderStrong,
+                backgroundColor: blocked ? theme.colors.accent : theme.colors.borderStrong,
               }}
             />
           </View>
@@ -130,14 +130,14 @@ export function Inspector({
         <Text variant="micro" tone="textMuted" uppercase>
           Verdict · live
         </Text>
-        <Text variant="label" tone={infeasible ? 'accent' : 'text'}>
+        <Text variant="label" tone={blocked ? 'accent' : 'text'}>
           {verdict.status}
         </Text>
         <Text variant="caption" tone="textMuted">
           {verdict.cause}
         </Text>
-        <Text variant="micro" tone={infeasible || status === 'failed' ? 'accent' : 'textSubtle'} uppercase>
-          {status === 'untested' && infeasible ? 'Untested · this pose fails' : STATUS_COPY[status]}
+        <Text variant="micro" tone={blocked || status === 'failed' ? 'accent' : 'textSubtle'} uppercase>
+          {status === 'untested' && blocked ? 'Untested · this pose fails' : STATUS_COPY[status]}
         </Text>
       </View>
 

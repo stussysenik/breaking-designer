@@ -114,11 +114,29 @@ export function violations(pose: Pose): readonly Violation[] {
   return out;
 }
 
+export type VerdictStatus = 'limits ok' | 'infeasible' | 'no support';
+
 export interface Verdict {
-  readonly status: 'holds' | 'infeasible';
+  readonly status: VerdictStatus;
   readonly cause: string;
 }
 
+/** The floor is the one world constant the wireframe shares with the rig. */
+export const FLOOR_Y = 469;
+const CONTACT_EPS = 4;
+
+/** A foot is a contact only when it is on the floor; no IK, no guessing. */
+export function contacts(points: Readonly<Record<JointId, Point>>): readonly ('L' | 'R')[] {
+  const grounded: ('L' | 'R')[] = [];
+  if (Math.abs(points.ankleL.y - FLOOR_Y) <= CONTACT_EPS) grounded.push('L');
+  if (Math.abs(points.ankleR.y - FLOOR_Y) <= CONTACT_EPS) grounded.push('R');
+  return grounded;
+}
+
+/**
+ * The wireframe's whole verdict vocabulary. It checks joint limits and ground
+ * contact, and says so; anything about holds, slips or falls needs physics.
+ */
 export function check(pose: Pose): Verdict {
   const found = violations(pose);
   if (found.length > 0) {
@@ -126,7 +144,16 @@ export function check(pose: Pose): Verdict {
     const limit = LIMITS[first.id];
     return { status: 'infeasible', cause: `${limit.label} ${Math.abs(first.over)}° past limit` };
   }
-  return { status: 'holds', cause: 'support: feet · 2 contacts' };
+
+  const grounded = contacts(jointPoints(pose));
+  if (grounded.length === 0) {
+    return { status: 'no support', cause: 'both ankles above the floor' };
+  }
+  const which = grounded.length === 2 ? 'both feet' : grounded[0] === 'L' ? 'left foot' : 'right foot';
+  return {
+    status: 'limits ok',
+    cause: `support ${which} · ${grounded.length} contact${grounded.length === 1 ? '' : 's'} · physics not tested`,
+  };
 }
 
 /** Byte equality of authored values: a test only proves the pose it saw. */

@@ -118,3 +118,13 @@
 - `IDEAS/` and the `IDEA.md` deletion are owner-owned manual notes — left untouched and unstaged, per the hands-off rule
 - Committed locally on `main`; no push — publishing is an owner gate
 
+## 2026-11-20 (workbench loop on Expo)
+- Owner: "go straight to expo" and use the constrained-todo design system — the workbench is now a real Expo app (`apps/workbench`) on the copied `@move/design` package, not an HTML mock
+- Screen: `app/index.tsx` (60/30/10 at ≥1024px, stacked below) + `Stage.tsx` (SVG figure, 44pt joint targets, COM cross, support band) + `Inspector.tsx` (value, range bar, ±10°, Test/Undo/Reset, Keep) + `Timeline.tsx` (8 counts, keyframe marks, playhead) + `ZoneTag.tsx` (clickable role label) + `figure.ts` (FK, limits, contacts, verdict)
+- Verdict vocabulary is now honest: `limits ok` / `infeasible <joint + degrees>` / `no support`. Removed the false `support: feet · 2 contacts` constant — support is computed from ankle height against `FLOOR_Y`, so a lifted foot changes both the band and the footer
+- `Keep` is gated: disabled until `Test` runs on the exact current pose (`poseEquals`), and a post-test edit flips the status to `POSE CHANGED · RE-TEST`. Keyframes store the pose, so pressing a keyed count restores it and its tested state
+- Verified on the real surface with Playwright/Chrome at 1440×900 and 430×1900: zero page errors; Test→Keep produced `01 keys`, a filled keyframe at count 01, playhead 02; `Hip L` at −126° showed `infeasible · Hip L 16° past limit` and `SUPPORT · RIGHT FOOT`; recall restored the pose. Captures in `docs/mocks/2026-11-20-workbench/` with `design.md`
+- Layout bug found only by looking: the stage overflowed the viewport because a `ScrollView` cannot give a flex child a definite height — wide layout is now a fixed page with the controls column scrolling internally. Also moved the floor from y=478 to 469 after the contact check exposed 9px of air under the rest pose
+- Honest gaps recorded: 2D FK without IK, no physics, no pointer drag (press + ±10°), no persistence or export, arrow-key nudging missing. Tap targets and focus rings work
+- Local commit only; no push — publishing stays an owner gate
+

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Pressable, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { focusRing, readInteractionState, Text, useTheme } from '@move/design';
 import {
   BONES,
   EDITABLE_JOINTS,
+  FLOOR_Y,
   LIMITS,
   centerOfMass,
+  contacts,
   jointPoints,
   violations,
   type JointId,
@@ -15,7 +17,6 @@ import {
 
 /** The viewBox is the stage's ground truth; the screen scales it, never rewrites it. */
 const VIEW = { x: 80, y: 0, w: 240, h: 500 } as const;
-const FLOOR_Y = 478;
 const TARGET = 44;
 
 export interface StageProps {
@@ -36,6 +37,13 @@ export function Stage({ pose, selected, onSelect }: StageProps) {
   const points = jointPoints(pose);
   const bad = violations(pose);
   const com = centerOfMass(points);
+  const grounded = contacts(points);
+  const supportLabel =
+    grounded.length === 2
+      ? 'Support · both feet'
+      : grounded.length === 1
+        ? `Support · ${grounded[0] === 'L' ? 'left' : 'right'} foot`
+        : 'Support · none';
   const scale = Math.min(box.w / VIEW.w, box.h / VIEW.h, 1.5);
   const originX = (box.w - VIEW.w * scale) / 2;
   const originY = (box.h - VIEW.h * scale) / 2;
@@ -54,7 +62,8 @@ export function Stage({ pose, selected, onSelect }: StageProps) {
   const selectedAt = selected ? project(annotated?.x ?? 0, annotated?.y ?? 0) : null;
 
   return (
-    <View style={{ flex: 1 }} onLayout={onLayout}>
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <View style={{ flex: 1, minHeight: 0 }} onLayout={onLayout}>
       <Svg
         width="100%"
         height="100%"
@@ -85,27 +94,32 @@ export function Stage({ pose, selected, onSelect }: StageProps) {
           />
         ))}
 
-        {/* Support: the segment between contacts, drawn where it actually acts. */}
-        <Line
-          x1={points.ankleL.x}
-          y1={FLOOR_Y - 2}
-          x2={points.ankleR.x}
-          y2={FLOOR_Y - 2}
-          stroke={theme.colors.text}
-          strokeWidth={3}
-          strokeLinecap="butt"
-        />
-        {[points.ankleL.x, points.ankleR.x].map((x) => (
+        {/* Support: drawn only where a foot is actually on the floor. */}
+        {grounded.length === 2 ? (
           <Line
-            key={x}
-            x1={x}
-            y1={FLOOR_Y - 7}
-            x2={x}
-            y2={FLOOR_Y + 3}
+            x1={points.ankleL.x}
+            y1={FLOOR_Y - 2}
+            x2={points.ankleR.x}
+            y2={FLOOR_Y - 2}
             stroke={theme.colors.text}
-            strokeWidth={1}
+            strokeWidth={3}
+            strokeLinecap="butt"
           />
-        ))}
+        ) : null}
+        {grounded.map((side) => {
+          const x = side === 'L' ? points.ankleL.x : points.ankleR.x;
+          return (
+            <Line
+              key={side}
+              x1={x - (grounded.length === 1 ? 12 : 0)}
+              y1={FLOOR_Y - 2}
+              x2={x + (grounded.length === 1 ? 12 : 0)}
+              y2={FLOOR_Y - 2}
+              stroke={theme.colors.text}
+              strokeWidth={3}
+            />
+          );
+        })}
 
         <Circle cx={points.head.x} cy={points.head.y} r={22} fill={theme.colors.canvas} stroke={theme.colors.text} strokeWidth={2} />
 
@@ -132,9 +146,10 @@ export function Stage({ pose, selected, onSelect }: StageProps) {
         })}
 
         {/* Centre of mass: mass-weighted centroid, marked as a cross, not a dot. */}
-        <Line x1={com.x - 6} y1={com.y} x2={com.x + 6} y2={com.y} stroke={theme.colors.textMuted} strokeWidth={1} />
-        <Line x1={com.x} y1={com.y - 6} x2={com.x} y2={com.y + 6} stroke={theme.colors.textMuted} strokeWidth={1} />
-        <SvgText x={com.x + 10} y={com.y + 3} fontSize={10} fill={theme.colors.textMuted}>
+        <Line x1={com.x - 6} y1={com.y} x2={com.x + 6} y2={com.y} stroke={theme.colors.textMuted} strokeWidth={1.2} />
+        <Line x1={com.x} y1={com.y - 6} x2={com.x} y2={com.y + 6} stroke={theme.colors.textMuted} strokeWidth={1.2} />
+        <Rect x={com.x + 7} y={com.y - 13} width={28} height={13} fill={theme.colors.canvas} />
+        <SvgText x={com.x + 9} y={com.y - 3} fontSize={10} fill={theme.colors.textMuted}>
           COM
         </SvgText>
       </Svg>
@@ -184,6 +199,16 @@ export function Stage({ pose, selected, onSelect }: StageProps) {
           </Text>
         </View>
       ) : null}
+      </View>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.space[2], paddingTop: theme.space[1] }}>
+        <Text variant="micro" tone="textSubtle" uppercase>
+          COM · mass centroid
+        </Text>
+        <Text variant="micro" tone="textSubtle" uppercase>
+          {supportLabel}
+        </Text>
+      </View>
     </View>
   );
 }

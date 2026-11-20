@@ -40,7 +40,7 @@ export default function Workbench() {
   const live = check(pose);
   const proven = tested !== null && poseEquals(pose, tested);
   const status: TestStatus =
-    tested === null ? 'untested' : proven ? (live.status === 'infeasible' ? 'failed' : 'passed') : 'stale';
+    tested === null ? 'untested' : proven ? (live.status === 'limits ok' ? 'passed' : 'failed') : 'stale';
 
   const commitPose = (next: Pose) => {
     setHistory((stack) => [...stack, pose].slice(-60));
@@ -127,7 +127,7 @@ export default function Workbench() {
           }}
         >
           <Text variant="micro" tone="accent" uppercase>
-            {ZONES[zone].index} {ZONES[zone].role} · {ZONES[zone].contents}
+            {ZONES[zone].contents}
           </Text>
           <Text variant="micro" tone="textMuted" uppercase>
             Must hold {ZONES[zone].invariant}
@@ -141,14 +141,6 @@ export default function Workbench() {
     <View style={{ flex: 1, minHeight: 0 }}>
       <ZoneTag id="stage" active={zone === 'stage'} onPress={() => setZone(zone === 'stage' ? null : 'stage')} />
       <Stage pose={pose} selected={selected} onSelect={setSelected} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: theme.space[1] }}>
-        <Text variant="micro" tone="textSubtle" uppercase>
-          COM · mass centroid
-        </Text>
-        <Text variant="micro" tone="textSubtle" uppercase>
-          Support · 2 contacts
-        </Text>
-      </View>
     </View>
   );
 
