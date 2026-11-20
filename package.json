@@ -1,0 +1,24 @@
+{
+  "name": "breaking-designer",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A precision instrument for dance — pose a body, test the physics, keep the move.",
+  "workspaces": ["apps/*", "packages/*"],
+  "engines": { "node": ">=22" },
+  "overrides": { "react-native-worklets": "0.13.0" },
+  "scripts": {
+    "start": "cd apps/workbench && expo start",
+    "web": "cd apps/workbench && expo start --web",
+    "ios": "cd apps/workbench && expo start --ios",
+    "android": "cd apps/workbench && expo start --android",
+    "typecheck": "npm run typecheck:packages && npm run typecheck:app",
+    "typecheck:packages": "tsc --noEmit -p tsconfig.json",
+    "typecheck:app": "tsc --noEmit -p apps/workbench/tsconfig.json",
+    "check": "npm run typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

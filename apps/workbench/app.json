@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Move",
+    "slug": "move-workbench",
+    "scheme": "move",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#fcfcfc",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.move"
+    },
+    "android": {
+      "package": "com.example.move"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router"]
+  }
+}
