@@ -1,0 +1,16 @@
+{
+  "name": "@move/design",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Token-driven design system for the dance workbench — mathematical scales, a 12-step neutral palette and unstyled-by-default primitives. Adapted from constrained-todo/packages/design.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "sideEffects": false,
+  "peerDependencies": {
+    "react": ">=19",
+    "react-native": ">=0.88"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}
