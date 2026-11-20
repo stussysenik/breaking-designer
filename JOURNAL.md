@@ -147,3 +147,13 @@
 - Mock gates owner review before production code; no Expo source touched
 - Committed locally on `main`; no push — publishing stays an owner gate
 
+## 2026-11-21 (rig core port · slice 1)
+- Owner "Yes everything" authorizes porting the approved rig mock into Expo; skills `expo-overview` + `incremental-implementation` loaded, one committed slice at a time
+- Decision: new pure module `apps/workbench/src/workbench/rig3d.ts`, not a rewrite of `figure.ts` — the 2D app still imports `figure.ts` (Stage, Inspector, MoveStore, gallery), so a separate dependency-free core keeps the port reversible until the 3D viewport exists
+- Ported from the mock: 22-joint parent/segment table with rest length, mass, radius and group; Vec3 helpers; FK `solve()` projection; analytic `twoBone()` arm IK; `REST` stand pose; mass/length/radius body multipliers; `centerOfMass`, `supportOf`, `staticBalance` with the mock's honest `holds` / `slips` caveat (static CoM test, no physics)
+- `resolve` keeps input poses immutable — callers get a new pose; this is the state contract the viewport will render from
+- Verified with `npm run typecheck` (exit 0) and a compiled-JS assertion run: `joints=22`, every REST bone at rest length, `solve` pure and convergent within 1e-6, IK wrist error `0.0e+0` with both bone lengths preserved, mass `6.56..10.08 kg` matching the mock's proof, body preset shifts CoM via re-projected lengths, REST reads `feet/true`
+- Two test-only corrections on the way: bit-exact idempotence replaced by a 1e-6 tolerance (floating point), and the CoM assertion now re-solves under the preset (uniform mass scaling cancels in the ratio; length change is what moves CoM) — neither was a rig defect
+- File is 258 lines of one cohesive data module; no drag, viewport, presets UI, clip track or `.move.json` yet — those are slices 2–3
+- Committed locally on `main`; no push — publishing stays an owner gate
+
