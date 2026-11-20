@@ -1,0 +1,87 @@
+# JOURNAL
+
+## 2026-11-20
+- Resumed the design conversation for the dance-move workbench after the RAM diagnostic; wrote `.impeccable.md` design context and `DESIGN.md` brief
+- Decision: authored keyframes are the source of truth; physics previews and validates. Why — planning a routine needs precise, repeatable poses; emergent ragdoll motion cannot be relied on to land the same way twice. Rejected: pure physics-driven ragdoll (playful but not repeatable)
+- Audience is a spectrum, not a pick: under-resourced learners to full studios. Why — the owner's explicit requirement. Consequence: progressive disclosure, keyboard parity, low GPU cost, bright-room legibility
+- No code written; no mock captured. Next gate is owner review of the brief before production code per the design contract
+
+## 2026-11-20 (later)
+- Supersedes the 2D direction above — owner corrected to 3D with an articulated backbone
+- Wrote `CAPABILITY-MAP.md`: skeleton → posing + physics → validator → timeline → stage → choreography; updated `.impeccable.md` and `DESIGN.md` to 3D
+- Why staged: owner wants the plan formally verified before code; correctness of the plan is half the battle
+- Verification target: six invariants — bone length, joint limits, COM inside support, friction cone, deterministic replay, keyframes immutable
+
+## 2026-11-20 (feasibility gate)
+- Adversarial review via `doubt-driven-development`: 17 findings against the plan; fresh-context reviewer biased to disprove
+- Verdict: vision is buildable in stages; plan as written is not correct — 2 invariants wrong, 3 uncheckable, source-of-truth self-contradictory
+- Supersedes V3 (CoM-polygon stability): replaced by move-type-specific stability — ZMP with angular-momentum term for static holds, physics-reproduction for dynamic moves. Why — flares/windmills keep CoM outside the hand polygon while staying stable
+- Supersedes V5 (cross-device determinism): authored keyframe playback is exact (interpolation); physics-preview determinism is same-build/device only. Cross-device bit-exactness needs a fixed-point core — out of scope
+- Adds V7 self-contact, contact-state machine (`feet`/`hands`/`mixed`/`flight`), coupled spine limits, per-dancer mass table, tolerance budget, failure actions
+- Reframes "formal verification before code": checkable spec + executable assertions + adversarial review; proof of contact-rich hybrid dynamics is an open research problem, out of scope
+- Stack decision: Three.js WebGL baseline (+ optional WebGPU), Rapier3D validation-only. Why — cheap-device support and keyframes as the rendered truth
+- No code, no mock. Awaiting owner confirmation of the corrected plan before the mock gate
+
+## 2026-11-20 (roadmap)
+- Wrote `ROADMAP.md`: elevator pitch + six-horizon roadmap (H0 verify gate → H5 choreography) with Gantt, acceptance criteria, standing access/verification tracks, explicit out-of-scope list, long-horizon direction
+- Decision: phases carry gates that can fail; task ledger opens only on owner confirmation. Why — owner wants plan correctness first and staged work
+- Why the pitch centers breaking's upside-down moves and the beginner/studio spectrum: those are the owner's stated requirements, not invented positioning
+
+## 2026-11-20 (mock gate)
+- Wrote `docs/mocks/2026-11-20-dance-workbench/mock.html` + `design.md`: three structurally different workbench variants (`?variant=A|B|C`) plus a system-scope overlay (`?sys=1`); throwaway, unimported, delete folder to undo
+- Owner ask served: "see a mockup how it will all work" and "prototypes of how big of a system we're building" — the three variants answer the surface question, the overlay answers the scale question (7 modules · 8 invariants · 6 horizons · 0 production files)
+- Three bugs found and fixed by browser capture, not by reading: `k.spine` vs `k.sp`, `k.hipL` vs `k.hpL`, and CSS `.vA #app` never matching because the class sits on `#app` itself. Evidence: four distinct Chrome screenshots and a CDP interaction run (8 scenarios, zero console errors)
+- Verdict in `design.md`: A's layout base + B's full-bleed dark stage + C's system map as a toggle. Not owner-confirmed; production code and task ledger stay gated on the yes against `shot-A/B/C.png`
+- Visual proof: `shot-A.png`, `shot-B.png`, `shot-C.png`, `shot-system.png` from real Chrome at 1440×900, fixed initial state
+
+## 2026-11-20 (owner review surface)
+- Wrote `PRESENTATION.html`: one self-contained page consolidating the decision gate, pitch, four captured screenshots in an interactive viewer, system scope, core model diagram, six-horizon roadmap, and design direction — four PNGs inlined as base64 so the file opens offline with no dependencies
+- Owner ask served: "Present it all in a .html page" — single deliverable for review, scroll-spy nav, print styles, thumbnail + arrow-key image swap
+- Three post-capture fixes verified visually, not by reading: dangling diagram arrow removed, empty module-table Id column removed, hero metric strip replaced by a compact instrument scope strip
+- CDP verification: featured image decodes 1440×900, 4 thumbs, 7 sections, thumbnail swap to C works, zero console errors. Five section captures re-read from real Chrome after the fixes
+- Still gated: production code and task ledger open only on owner yes against the captured screenshots; this page is a review surface, not production
+
+## 2026-11-20 (live mock)
+- Owner redirected from the presentation gate: "build the mock we're so early" — immediate path is an operable 3D prototype, not more review surface. Supersedes the presentation-approval fork as the next step
+- Wrote `docs/mocks/2026-11-20-dance-workbench-live/mock.html` + `design.md`: operable Three.js rig — world-position skeleton with length constraints, joint/vertebra dragging, 2-bone IK, coupled spine bend, six breaking move fixtures, support state machine, coarse stability preview, two chrome variants (`?variant=A|B`). Throwaway, unimported, delete folder to undo
+- Verdict in `design.md`: question answered YES — rig poses by dragging (CoM 0.00→0.02, holds→slips feedback), upside-down positions read at a glance, six fixtures switch support, both variants switch, zero console errors in headless Chrome with software WebGL at 1440×900
+- Honest limit found by browser test and fixed: hand cannot reach floor from standing (~0.63 m arm vs ~1.44 m shoulder), so the guided hint was corrected from "Drag the right hand to the floor" to "Drag the right hand" — no false promise. Support switching is shown by fixtures, not free drag
+- Visual proof: `shot.png` (A/Handstand), `shot-A.png`, `shot-B.png` (Windmill), `shot-drag.png` (slipping state) from real Chrome
+- Still gated: production code and task ledger open only on owner yes against these screenshots
+
+## 2026-11-20 (motion-data research)
+- Wrote `docs/research/2026-11-20-motion-data-sources.md`: cited table of 12 real motion sources (source | offering | licence | format | URL | verified), file:// mock recommendation, top 5, honest verdict
+- Strongest hit: CMU subject 90 trial 28 is a real "breakdance" session, raw AMC fetched (23,103 lines) at http://mocap.cs.cmu.edu/subjects/90/90_28.amc — free for commercial use, but AMC needs offline conversion to BVH
+- ACCAD primary source verified: whole Open Motion Project is CC BY 3.0; "Break Dancer 1" is MOV/C3D/TVD/TXT, handspring/swagger already BVH — most permissive verified source
+- Verdict recorded: file:// Three.js can play embedded BVH via `BVHLoader.parse(text)`, but browsers block `fetch()` of remote (CORS) or sibling (file://) motion files — fetching a clip from a URL with no build step is not possible; embedding is a manual one-time paste
+- No production code touched; this is a research deliverable only. Unverified leads (Bandai-Namco, mocapflow, motorica-retarget) flagged in the doc, not asserted
+
+## 2026-11-20 (biomech/styles/music research)
+- Wrote `docs/research/2026-11-20-biomech-styles-music.md`: 5 sections — ROM/hypermobility, breaking taxonomy+load+injury, other styles, notation/tools, music timing — each claim carries its exact source URL and a "what it means for a trainer-facing tool" note
+- ROM: normative shoulder flexion 180° / ER 90° (Physiopedia); trained acrobats 184–186° flexion, to 222° (IJSPT 2024); Beighton ≥4 → 29.1% in contemporary dancers (MDPI 2021)
+- Breaking: chair freeze 0.69 vs 0.47 bodyweight and 247.1 vs 155.8 kPa vs handstand (doi 10.1177/1089313x251347442); power-movers 64.3% vs 35.7% injured (J. Clin. Sports Med. 32(3)); taxonomy from elite-breaker terminology table (PMC10547081)
+- Music: breakbeats 110–130 BPM; 8-count = 4 s at 120 BPM; verdict — WebAudio scheduler + synthesized click is fully deterministic with no external file, onset detection needs a real signal so is circular without one
+- Gaps flagged honestly: Olympics moves page timed out; no primary krumping/waacking source; no open per-move joint angles for airflare/1990s/windmill
+- Research deliverable only; no production code touched
+
+## 2026-11-20 (motion-review mock, fixes & verdict)
+- Built `docs/mocks/2026-11-20-motion-review/mock.html`: watchable 3D rig, six breaking/hip-hop/flexibility moves, four bodies, three ranges, joint clamps, head trail, 8-count grid, WebAudio beat; labelled "procedural · not mocap"
+- Four bugs found by real Chrome capture, then fixed: rig children stored objects not names (render loop died after one frame); root's 180° flip applied twice so every move rendered upright; hand/foot supports floated 4–17 cm above the floor; beat readout dipped negative during audio lead-in
+- Evidence: head/hand/foot Y for handstand `1.67/1.93/0.22 → 0.43/0.17/1.88` after the root fix; handstand hand `0.167 → 0.017 m` after height calibration; zero console errors after all fixes
+- Verdict in `design.md`: YES with limits — procedural, no simulated stability, music synthesized not detected; production still gated on owner yes
+
+## 2026-11-20 (research consolidation & progression gallery)
+- Wrote `RESEARCH.md` as a view/verdict + map over the three cited notes; it does not duplicate the citations — full tables and verification flags stay in `docs/research/`
+- Built `docs/mocks/PROGRESSION.html`: dated living gallery of the idea's growth — static workbench, live rig, research pass, motion review — with real captured thumbnails; every card links to the mock and its design.md
+- Verified in headless Chrome: 11/11 images loaded, 19/19 links resolved, 4 timeline nodes in order, zero console errors; captured `PROGRESSION-shot.png`; verdict in `PROGRESSION-design.md`
+- Owner ask served: "create another html... so eventually in the mocks folder we can see how it progress and grows" — this page is the index that grows with each new dated folder
+
+## 2026-11-20 (contact lab — next iteration)
+- Owner correction: "Well but did you build the next iteration??" — the PROGRESSION gallery was a page *about* the growth, not the next step of the designer. Supersedes that interpretation of the ask; the gallery stays as an index, but it is not the iteration
+- Built `docs/mocks/2026-11-20-contact-lab/mock.html`: the same move on four bodies at once, one clock, planted limbs pinned through plant → hold → release; six moves, three ranges, tempo, 8-count transport, synthesized click; labelled "procedural · not mocap"
+- Progression over motion-review: four bodies at one glance replace single-body switching; root X/Z correction (clamped ±0.32 m) replaces keyed supports; support drift in cm is measured after correction, not asserted
+- Verdict in `design.md`: YES with limits. Headless Chrome / SwiftShader: module ready, WebGL live, four rigs render, six generators finite, contact schedules switch, all drift/offset values finite, offsets inside clamp, play advances clock (beat 3.92 after 1.1 s), zero console errors
+- Honest failure shown by capture: pin is correction, not solver — flare/bridge at extreme range climb to 15–25 cm drift and turn orange; handstand holds sub-centimetre (0.2–0.7 cm). The drift readout is allowed to fail and does; that is the instrument's point
+- Visual proof: `shot.png` (handstand, 0.0 cm), `shot-windmill.png` (alternating hand lanes), `shot-extreme.png` (flare, drift 21–25 cm), `shot-playing.png`
+- Production code and task ledger still gated on owner yes against these screenshots
+

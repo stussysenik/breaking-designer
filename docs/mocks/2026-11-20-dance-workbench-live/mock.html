@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breaking Designer — live workbench prototype</title>
+<!-- THROWAWAY PROTOTYPE. Question: can a segmented 3D figure be posed by dragging
+     joints and vertebrae inside the instrument chrome, and do breaking's
+     upside-down positions read at a glance? ?variant=A|B. Delete folder to undo. -->
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<style>
+:root{
+  --paper:oklch(0.975 0.005 250); --paper2:oklch(0.951 0.006 250); --paper3:oklch(0.925 0.008 250);
+  --ink:oklch(0.27 0.018 250); --ink2:oklch(0.45 0.014 250); --ink3:oklch(0.60 0.012 250);
+  --line:oklch(0.865 0.008 250); --line2:oklch(0.928 0.006 250);
+  --stage:oklch(0.285 0.016 250); --stage2:oklch(0.235 0.014 250); --stageline:oklch(0.40 0.018 250); --stagetext:oklch(0.86 0.01 250);
+  --select:oklch(0.50 0.135 250); --hold:oklch(0.56 0.105 152); --slip:oklch(0.60 0.145 52); --contact:oklch(0.55 0.095 198);
+  --font:"Avenir Next Condensed","Avenir Next",sans-serif; --display:"Optima","Palatino",serif;
+  --chrome:var(--paper); --panel:var(--paper2); --txt:var(--ink); --txt2:var(--ink2); --txt3:var(--ink3); --hair:var(--line);
+  --stagebg:var(--stage); --pad:8px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--chrome);color:var(--txt);font-family:var(--font);font-size:12px;-webkit-font-smoothing:antialiased;user-select:none}
+button{font:inherit;color:inherit}
+
+#app{height:100vh;display:grid;grid-template-rows:42px minmax(0,1fr) 92px}
+#app.vB{--chrome:oklch(0.235 0.014 250);--panel:oklch(0.285 0.016 250);--txt:oklch(0.90 0.01 250);--txt2:oklch(0.74 0.012 250);--txt3:oklch(0.58 0.012 250);--hair:oklch(0.36 0.016 250);--stagebg:oklch(0.20 0.012 250);--pad:0px}
+
+/* top */
+#top{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--hair);background:var(--chrome)}
+#top .mark{font-family:var(--display);font-size:16px;letter-spacing:.01em}
+#top .sep{width:1px;height:16px;background:var(--hair)}
+#top .modes{display:flex;gap:2px}
+#top .modes button{background:none;border:1px solid transparent;border-radius:2px;padding:3px 9px;font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--txt3);cursor:pointer}
+#top .modes button.on{color:var(--txt);border-color:var(--hair);background:var(--panel)}
+#top .move{font-family:var(--display);font-size:13px;color:var(--txt2)}
+#top .grow{flex:1}
+#top .verdict{font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:3px 8px;border:1px solid var(--hair);border-radius:2px}
+#top .verdict.holds{color:var(--hold);border-color:color-mix(in oklch,var(--hold) 45%,var(--hair))}
+#top .verdict.slips{color:var(--slip);border-color:color-mix(in oklch,var(--slip) 45%,var(--hair))}
+
+/* body */
+#body{display:grid;grid-template-columns:184px minmax(0,1fr) 224px;gap:var(--pad);padding:var(--pad);min-height:0;background:var(--chrome)}
+#app.vB #body{grid-template-columns:184px minmax(0,1fr);padding:0;gap:0}
+#app.vB #moves{border-right:1px solid var(--hair)}
+#app.vB #inspector{position:absolute;right:14px;top:62px;width:222px;z-index:5;border:1px solid var(--hair);background:color-mix(in oklch,var(--panel) 92%,transparent);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+#app.vB #stage{border:0}
+#app.vB #timeline{background:var(--chrome)}
+
+aside{min-height:0;overflow:auto;border:1px solid var(--hair);background:var(--panel);border-radius:2px}
+.cap{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--txt3);padding:11px 12px 7px;border-bottom:1px solid var(--hair)}
+.list{display:flex;flex-direction:column;padding:4px}
+.item{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;background:none;border:0;border-left:2px solid transparent;padding:6px 8px;color:var(--txt2);cursor:pointer;font-size:11px}
+.item:hover{background:color-mix(in oklch,var(--select) 7%,var(--panel));color:var(--txt)}
+.item.on{border-left-color:var(--select);color:var(--txt);background:color-mix(in oklch,var(--select) 9%,var(--panel))}
+.item .tag{margin-left:auto;font-size:9px;color:var(--txt3);letter-spacing:.08em}
+.hint{margin:8px 10px;padding:9px;border:1px solid var(--hair);border-radius:2px;font-size:10px;line-height:1.5;color:var(--txt2)}
+.hint b{display:block;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--txt3);font-weight:400;margin-bottom:5px}
+.hint button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--hair);padding:5px 0;color:var(--select);cursor:pointer;font-size:10px}
+.hint button:first-of-type{border-top:0}
+
+/* stage */
+#stage{position:relative;min-height:0;overflow:hidden;border:1px solid var(--hair);background:var(--stagebg);border-radius:2px;cursor:grab}
+#stage.drag{cursor:grabbing}
+#stage canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:12px;top:10px;pointer-events:none;color:var(--stagetext)}
+#hud .sup{font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.65}
+#hud .val{font-family:var(--display);font-size:16px;margin-top:2px}
+#hud .co{font-size:10px;opacity:.6;margin-top:3px;font-variant-numeric:tabular-nums}
+#axis{position:absolute;right:12px;bottom:10px;pointer-events:none;color:var(--stagetext);opacity:.55;font-size:9px;letter-spacing:.1em}
+#limit{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--slip);opacity:0;transition:opacity .15s;pointer-events:none}
+#limit.on{opacity:1}
+
+/* inspector */
+#inspector .row{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;border-bottom:1px solid var(--hair);font-size:11px}
+#inspector .row:last-child{border-bottom:0}
+#inspector .row .k{color:var(--txt3);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+#inspector .row .v{font-variant-numeric:tabular-nums;color:var(--txt)}
+#inspector .row .v.blue{color:var(--select)}
+#inspector .row .v.green{color:var(--hold)}
+#inspector .row .v.amber{color:var(--slip)}
+#joints{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:8px 10px}
+#joints button{background:none;border:1px solid var(--hair);border-radius:2px;padding:4px 5px;font-size:9px;color:var(--txt3);cursor:pointer;letter-spacing:.04em}
+#joints button:hover{color:var(--txt);border-color:var(--txt3)}
+#joints button.on{color:var(--select);border-color:var(--select)}
+
+/* timeline */
+#timeline{border-top:1px solid var(--hair);background:var(--chrome);display:flex;flex-direction:column;justify-content:center;padding:0 16px;gap:8px}
+#tlhead{display:flex;align-items:baseline;gap:10px}
+#tlhead .lab{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--txt3)}
+#tlhead .cur{font-family:var(--display);font-size:14px;color:var(--txt)}
+#tlhead .grow{flex:1}
+#tlhead button{background:none;border:1px solid var(--hair);border-radius:2px;padding:2px 10px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--txt2);cursor:pointer}
+#tlhead button:hover{color:var(--txt);border-color:var(--txt3)}
+#track{position:relative;height:22px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);cursor:ew-resize}
+#line{position:absolute;left:0;right:0;top:50%;height:1px;background:var(--hair)}
+#kfs{position:absolute;inset:0}
+#kfs i{position:absolute;top:5px;width:5px;height:5px;margin-left:-2px;border:1px solid var(--txt3);background:var(--chrome);transform:rotate(45deg)}
+#kfs i.on{border-color:var(--select);background:var(--select)}
+#playhead{position:absolute;top:0;bottom:0;width:1px;background:var(--select);pointer-events:none}
+#playhead::after{content:"";position:absolute;top:-1px;left:-4px;width:9px;height:5px;background:var(--select)}
+#ticks{display:flex;justify-content:space-between;font-size:9px;color:var(--txt3);font-variant-numeric:tabular-nums}
+
+/* switcher — deliberately not part of the design being evaluated */
+#switcher{position:fixed;left:50%;bottom:102px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;z-index:30;background:var(--ink);color:var(--paper);border-radius:100px;padding:5px 12px;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:11px}
+#switcher button{background:none;border:0;color:var(--paper);cursor:pointer;font-size:15px;line-height:1;padding:0 4px;opacity:.75}
+#switcher button:hover{opacity:1}
+#switcher .name{min-width:118px;text-align:center;letter-spacing:.06em}
+#switcher .name b{font-weight:600}
+#switcher .proto{font-size:8px;letter-spacing:.14em;text-transform:uppercase;opacity:.55;border-left:1px solid rgba(255,255,255,.25);padding-left:10px}
+@media (max-width:900px){#body{grid-template-columns:148px minmax(0,1fr)}#inspector{display:none}#app.vB #inspector{display:none}#switcher{bottom:98px}}
+</style>
+</head>
+<body>
+<div id="app" class="vA">
+  <header id="top">
+    <span class="mark">Breaking Designer</span><span class="sep"></span>
+    <div class="modes"><button data-mode="pose" class="on">Pose</button><button data-mode="simulate">Simulate</button><button data-mode="play">Play</button></div>
+    <span class="move" id="movename">Handstand</span>
+    <span class="grow"></span>
+    <span class="verdict holds" id="verdict">holds</span>
+  </header>
+
+  <div id="body">
+    <aside id="moves">
+      <div class="cap">Moves</div>
+      <div class="list" id="movelist"></div>
+      <div class="hint">
+        <b>First edit</b>
+        Drag a joint to move it, or a vertebra to bend the spine. Move presets switch support.
+        <button data-try="hand">Drag the right hand</button>
+        <button data-try="spine">Bend the upper spine</button>
+        <button data-try="flip">Load a handstand</button>
+      </div>
+    </aside>
+
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="hud"><div class="sup">Support</div><div class="val" id="support">hands</div><div class="co" id="com">CoM 0.00 · 0.00</div></div>
+      <div id="limit">joint limit</div>
+      <div id="axis">orbit: drag empty space · wheel: zoom</div>
+    </div>
+
+    <aside id="inspector">
+      <div class="cap">Inspector</div>
+      <div class="row"><span class="k">Selected</span><span class="v blue" id="isel">—</span></div>
+      <div class="row"><span class="k">Position</span><span class="v" id="ipos">—</span></div>
+      <div class="row"><span class="k">Segment</span><span class="v" id="ilen">—</span></div>
+      <div class="row"><span class="k">Mass</span><span class="v" id="imass">—</span></div>
+      <div class="row"><span class="k">Support</span><span class="v" id="isup">hands</span></div>
+      <div class="row"><span class="k">Stability</span><span class="v green" id="ista">holds</span></div>
+      <div class="row"><span class="k">Replay</span><span class="v">fixture · preview</span></div>
+      <div class="cap">Joints</div>
+      <div id="joints"></div>
+    </aside>
+  </div>
+
+  <footer id="timeline">
+    <div id="tlhead">
+      <span class="lab">Timeline</span><span class="cur" id="tlcur">Handstand</span>
+      <span class="grow"></span>
+      <button id="tplay">Play</button>
+    </div>
+    <div id="track"><div id="line"></div><div id="kfs"></div><div id="playhead"></div></div>
+    <div id="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+  </footer>
+
+  <nav id="switcher">
+    <button id="prev" aria-label="Previous variant">‹</button>
+    <span class="name" id="vname"><b>A</b> Workbench</span>
+    <button id="next" aria-label="Next variant">›</button>
+    <span class="proto">Prototype</span>
+  </nav>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------- variant switch ---------- */
+const variants=[{k:'A',name:'Workbench'},{k:'B',name:'Studio wall'}];
+const qp=new URLSearchParams(location.search);
+let vi=Math.max(0,variants.findIndex(v=>v.k===qp.get('variant')));
+function setVariant(i){
+  vi=(i+variants.length)%variants.length;
+  const v=variants[vi];
+  const app=document.getElementById('app');
+  app.classList.toggle('vA',v.k==='A'); app.classList.toggle('vB',v.k==='B');
+  document.getElementById('vname').innerHTML=`<b>${v.k}</b> ${v.name}`;
+  history.replaceState(null,'',`?variant=${v.k}`);
+  requestAnimationFrame(resize);
+}
+document.getElementById('prev').onclick=()=>setVariant(vi-1);
+document.getElementById('next').onclick=()=>setVariant(vi+1);
+addEventListener('keydown',e=>{
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  if(/INPUT|TEXTAREA/.test(document.activeElement?.tagName||''))return;
+  setVariant(vi+(e.key==='ArrowRight'?1:-1));
+});
+setVariant(vi);
+
+/* ---------- rig: world positions + length constraints ---------- */
+// name, parent, segment length to parent, mass, radius, group
+const DEF=[
+  ['pelvis',null,0,8,.055,'core'],
+  ['spineL','pelvis',.13,7,.048,'spine'],
+  ['spineT','spineL',.17,9,.052,'spine'],
+  ['spineU','spineT',.17,9,.052,'spine'],
+  ['neck','spineU',.12,2,.032,'spine'],
+  ['head','neck',.15,5,.075,'head'],
+  ['shoulderL','spineU',.19,2,.036,'arm'],
+  ['elbowL','shoulderL',.28,1.5,.029,'arm'],
+  ['wristL','elbowL',.26,1,.024,'arm'],
+  ['handL','wristL',.09,.6,.032,'hand'],
+  ['shoulderR','spineU',.19,2,.036,'arm'],
+  ['elbowR','shoulderR',.28,1.5,.029,'arm'],
+  ['wristR','elbowR',.26,1,.024,'arm'],
+  ['handR','wristR',.09,.6,.032,'hand'],
+  ['hipL','pelvis',.10,2,.034,'leg'],
+  ['kneeL','hipL',.42,3,.032,'leg'],
+  ['ankleL','kneeL',.40,1.5,.027,'leg'],
+  ['toeL','ankleL',.14,.5,.030,'foot'],
+  ['hipR','pelvis',.10,2,.034,'leg'],
+  ['kneeR','hipR',.42,3,.032,'leg'],
+  ['ankleR','kneeR',.40,1.5,.027,'leg'],
+  ['toeR','ankleR',.14,.5,.030,'foot']
+];
+const J={}; const ORDER=[];
+for(const [n,parent,len,mass,r,group] of DEF){
+  J[n]={n,parent,len,mass,r,group,pos:new THREE.Vector3(),children:[]};
+  ORDER.push(n);
+}
+for(const n of ORDER) if(J[n].parent) J[J[n].parent].children.push(n);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+/* standing fixture — world positions, metres */
+function stand(){
+  const p={
+    pelvis:V(0,.95,0), spineL:V(0,1.08,0), spineT:V(0,1.25,0), spineU:V(0,1.42,0),
+    neck:V(0,1.54,0), head:V(0,1.69,0),
+    shoulderL:V(.19,1.44,0), elbowL:V(.23,1.16,.02), wristL:V(.24,.90,.05), handL:V(.24,.81,.06),
+    shoulderR:V(-.19,1.44,0), elbowR:V(-.23,1.16,.02), wristR:V(-.24,.90,.05), handR:V(-.24,.81,.06),
+    hipL:V(.09,.91,0), kneeL:V(.10,.49,.03), ankleL:V(.10,.09,0), toeL:V(.10,.03,.13),
+    hipR:V(-.09,.91,0), kneeR:V(-.10,.49,.03), ankleR:V(-.10,.09,0), toeR:V(-.10,.03,.13)
+  };
+  for(const n of ORDER) J[n].pos.copy(p[n]);
+  solve();
+}
+function solve(){
+  for(const n of ORDER){
+    const j=J[n]; if(!j.parent)continue;
+    const par=J[j.parent];
+    const d=j.pos.clone().sub(par.pos);
+    if(d.lengthSq()<1e-8)d.set(0,-1,0);
+    j.pos.copy(par.pos).add(d.setLength(j.len));
+  }
+}
+function clonePose(){const o={};for(const n of ORDER)o[n]=J[n].pos.clone();return o;}
+function loadPose(p){for(const n of ORDER)J[n].pos.copy(p[n]);solve();}
+function each(f){for(const n of ORDER)f(J[n],n);}
+function rotateAll(q,pivot){each(j=>j.pos.sub(pivot).applyQuaternion(q).add(pivot));}
+function shift(delta){each(j=>j.pos.add(delta));}
+
+function armOverhead(side){
+  const s=side==='L'?1:-1, sh=J['shoulder'+side];
+  J['elbow'+side].pos.copy(sh.pos).add(V(s*.035,.28,0));
+  J['wrist'+side].pos.copy(J['elbow'+side].pos).add(V(s*.02,.26,0));
+  J['hand'+side].pos.copy(J['wrist'+side].pos).add(V(0,.09,0));
+}
+function legStraight(side){
+  const s=side==='L'?1:-1, h=J['hip'+side];
+  J['knee'+side].pos.copy(h.pos).add(V(s*.02,-.42,0));
+  J['ankle'+side].pos.copy(J['knee'+side].pos).add(V(0,-.40,0));
+  J['toe'+side].pos.copy(J['ankle'+side].pos).add(V(0,-.06,.13));
+}
+
+const POSES={};
+POSES['Handstand']=()=>{
+  stand(); armOverhead('L'); armOverhead('R'); legStraight('L'); legStraight('R'); solve();
+  rotateAll(new THREE.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI),J.pelvis.pos.clone());
+  const low=Math.min(J.handL.pos.y,J.handR.pos.y); shift(V(0,.02-low,0)); solve();
+};
+POSES['Freeze']=()=>{
+  stand(); armOverhead('R'); legStraight('L');
+  J.elbowL.pos.copy(J.shoulderL.pos).add(V(-.20,.18,.08));
+  J.wristL.pos.copy(J.elbowL.pos).add(V(-.22,-.10,.05));
+  rotateAll(new THREE.Quaternion().setFromAxisAngle(V(0,0,1),-.42),J.pelvis.pos.clone());
+  const low=Math.min(J.handL.pos.y,J.handR.pos.y); shift(V(0,.02-low,0)); solve();
+};
+POSES['Windmill']=()=>{
+  POSES['Handstand']();
+  J.ankleL.pos.copy(J.hipL.pos).add(V(-.30,.18,.28));
+  J.ankleR.pos.copy(J.hipR.pos).add(V(.30,.18,-.28));
+  J.toeL.pos.copy(J.ankleL.pos).add(V(-.05,-.02,.13));
+  J.toeR.pos.copy(J.ankleR.pos).add(V(.05,-.02,-.13));
+  rotateAll(new THREE.Quaternion().setFromAxisAngle(V(0,1,0),.5),J.pelvis.pos.clone());
+  solve();
+};
+POSES['Flare']=()=>{
+  POSES['Handstand']();
+  J.ankleL.pos.copy(J.hipL.pos).add(V(-.42,.10,.10));
+  J.ankleR.pos.copy(J.hipR.pos).add(V(.42,.10,-.10));
+  J.toeL.pos.copy(J.ankleL.pos).add(V(-.06,-.03,.12));
+  J.toeR.pos.copy(J.ankleR.pos).add(V(.06,-.03,-.12));
+  solve();
+};
+POSES['Top rock']=()=>{
+  stand();
+  J.kneeL.pos.copy(J.hipL.pos).add(V(.04,-.30,.26));
+  J.ankleL.pos.copy(J.kneeL.pos).add(V(0,-.30,.18));
+  J.toeL.pos.copy(J.ankleL.pos).add(V(0,-.05,.12));
+  J.elbowL.pos.copy(J.shoulderL.pos).add(V(.18,.02,.14));
+  J.wristL.pos.copy(J.elbowL.pos).add(V(.10,-.20,.10));
+  solve();
+};
+POSES['Footwork']=()=>{
+  stand();
+  J.pelvis.pos.y=.72;
+  J.handR.pos.copy(J.shoulderR.pos).add(V(-.20,-.50,.16));
+  J.elbowR.pos.copy(J.shoulderR.pos).add(V(-.14,-.26,.06));
+  J.wristR.pos.copy(J.elbowR.pos).add(V(-.10,-.24,.10));
+  solve();
+};
+
+/* ---------- scene ---------- */
+const cv=document.getElementById('cv');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x393c40);
+const camera=new THREE.PerspectiveCamera(35,1,.1,50);
+const orbit={az:.28,el:.13,r:4.6,target:V(0,.95,0)};
+scene.add(new THREE.AmbientLight(0xffffff,1.5));
+const sun=new THREE.DirectionalLight(0xffffff,2.2); sun.position.set(2.5,5,4); scene.add(sun);
+const fill=new THREE.DirectionalLight(0xffffff,.7); fill.position.set(-3,2,-2); scene.add(fill);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:0x2c2f33,roughness:1}));
+floor.rotation.x=-Math.PI/2; scene.add(floor);
+const grid=new THREE.GridHelper(12,24,0x55585c,0x45484c); grid.position.y=.002; scene.add(grid);
+
+const segs={}, handles={}, contacts={};
+const bodyMat=new THREE.MeshStandardMaterial({color:0xd8d9d4,roughness:.55,metalness:.05});
+const spineMat=new THREE.MeshStandardMaterial({color:0xc3c8c4,roughness:.5,metalness:.08});
+const headMat=new THREE.MeshStandardMaterial({color:0xe6e4dc,roughness:.6});
+const selMat=new THREE.MeshStandardMaterial({color:0x4d7fd6,roughness:.35,emissive:0x16325e,emissiveIntensity:.5});
+const conMat=new THREE.MeshStandardMaterial({color:0x4d9fb8,roughness:.3,emissive:0x123d4a,emissiveIntensity:.6});
+const unitCyl=new THREE.CylinderGeometry(1,1,1,10);
+for(const n of ORDER){
+  const j=J[n]; if(j.parent){
+    const m=new THREE.Mesh(unitCyl,j.group==='spine'?spineMat:bodyMat);
+    scene.add(m); segs[n]=m;
+  }
+  const h=new THREE.Mesh(new THREE.SphereGeometry(j.r*1.5,12,10),bodyMat.clone());
+  h.userData.n=n; scene.add(h); handles[n]=h;
+}
+for(const n of ['handL','handR','toeL','toeR']){
+  const c=new THREE.Mesh(new THREE.RingGeometry(.05,.075,20),new THREE.MeshBasicMaterial({color:0x4d9fb8,side:THREE.DoubleSide,transparent:true,opacity:.85}));
+  c.rotation.x=-Math.PI/2; c.visible=false; scene.add(c); contacts[n]=c;
+}
+const comDot=new THREE.Mesh(new THREE.SphereGeometry(.035,12,10),new THREE.MeshBasicMaterial({color:0xd99a4d}));
+scene.add(comDot);
+const comShadow=new THREE.Mesh(new THREE.CircleGeometry(.055,20),new THREE.MeshBasicMaterial({color:0xd99a4d,transparent:true,opacity:.5}));
+comShadow.rotation.x=-Math.PI/2; scene.add(comShadow);
+
+function updateScene(sel){
+  each((j,n)=>{
+    if(j.parent){
+      const p=J[j.parent].pos, s=segs[n];
+      s.position.copy(p).add(j.pos).multiplyScalar(.5);
+      const d=j.pos.clone().sub(p);
+      s.quaternion.setFromUnitVectors(V(0,1,0),d.clone().normalize());
+      s.scale.set(j.r*.82,d.length(),j.r*.82);
+    }
+    const h=handles[n]; h.position.copy(j.pos);
+    h.material.color.copy(n===sel?selMat.color:bodyMat.color);
+    h.scale.setScalar(n===sel?1.45:1);
+  });
+  let tot=0; const c=V(0,0,0);
+  each(j=>{c.addScaledVector(j.pos,j.mass);tot+=j.mass;}); c.divideScalar(tot);
+  comDot.position.copy(c); comShadow.position.set(c.x,.004,c.z);
+  for(const n of ['handL','handR','toeL','toeR']){
+    const j=J[n]; contacts[n].visible=j.pos.y<.10;
+    contacts[n].position.set(j.pos.x,.006,j.pos.z);
+  }
+  return c;
+}
+function updateCamera(){
+  camera.position.set(
+    orbit.target.x+orbit.r*Math.sin(orbit.az)*Math.cos(orbit.el),
+    orbit.target.y+orbit.r*Math.sin(orbit.el),
+    orbit.target.z+orbit.r*Math.cos(orbit.az)*Math.cos(orbit.el));
+  camera.lookAt(orbit.target);
+}
+function resize(){
+  const r=cv.getBoundingClientRect(); if(!r.width||!r.height)return;
+  renderer.setSize(r.width,r.height,false); camera.aspect=r.width/r.height; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(cv);
+addEventListener('resize',resize);
+
+/* ---------- state + chrome ---------- */
+const moves=Object.keys(POSES);
+let current='Handstand', sel=null, playhead=.42, playing=false, limited=false;
+const kfs=[0,.2,.42,.62,.82,1];
+const movelist=document.getElementById('movelist');
+function renderMoves(){
+  movelist.innerHTML='';
+  moves.forEach((m,i)=>{
+    const b=document.createElement('button'); b.className='item'+(m===current?' on':'');
+    b.innerHTML=`${m}<span class="tag">${String(i+1).padStart(2,'0')}</span>`;
+    b.onclick=()=>{tweenTo(m);setMode('pose');}; movelist.appendChild(b);
+  });
+  const box=document.getElementById('kfs'); box.innerHTML='';
+  kfs.forEach((k,i)=>{const el=document.createElement('i');el.style.left=(k*100)+'%';
+    el.className=moves[i%moves.length]===current?'on':'';box.appendChild(el);});
+}
+const jbox=document.getElementById('joints');
+Object.keys(J).forEach(n=>{
+  const b=document.createElement('button'); b.textContent=n; b.onclick=()=>{sel=n;refresh();}; jbox.appendChild(b);
+});
+function supportState(){
+  const h=J.handL.pos.y<.10||J.handR.pos.y<.10, f=J.toeL.pos.y<.10||J.toeR.pos.y<.10;
+  return h&&f?'mixed':h?'hands':f?'feet':'flight';
+}
+function comXY(c){return `${c.x.toFixed(2)} · ${c.z.toFixed(2)}`;}
+function refresh(){
+  let c=V(0,0,0); each(j=>{},null);
+  // recompute CoM cheaply
+  let tot=0;c.set(0,0,0);each(j=>{c.addScaledVector(j.pos,j.mass);tot+=j.mass;});c.divideScalar(tot);
+  const sup=supportState();
+  const contactsN=['handL','handR','toeL','toeR'].filter(n=>J[n].pos.y<.10);
+  let cx=0,cz=0;contactsN.forEach(n=>{cx+=J[n].pos.x;cz+=J[n].pos.z;});
+  if(contactsN.length){cx/=contactsN.length;cz/=contactsN.length;}
+  const dist=contactsN.length?Math.hypot(c.x-cx,c.z-cz):9;
+  const holds=dist<.20 && contactsN.length>0;
+  document.getElementById('support').textContent=sup;
+  document.getElementById('com').textContent='CoM '+comXY(c);
+  document.getElementById('isup').textContent=sup;
+  document.getElementById('ista').textContent=holds?'holds':'slips';
+  document.getElementById('ista').className='v '+(holds?'green':'amber');
+  const vd=document.getElementById('verdict'); vd.textContent=holds?'holds':'slips'; vd.className='verdict '+(holds?'holds':'slips');
+  document.getElementById('isel').textContent=sel||'—';
+  if(sel){
+    const j=J[sel];
+    document.getElementById('ipos').textContent=`${j.pos.x.toFixed(2)} ${j.pos.y.toFixed(2)} ${j.pos.z.toFixed(2)}`;
+    document.getElementById('ilen').textContent=j.parent?j.len.toFixed(2)+' m':'root';
+    document.getElementById('imass').textContent=j.mass.toFixed(1)+' kg';
+  }else{
+    document.getElementById('ipos').textContent='—';document.getElementById('ilen').textContent='—';document.getElementById('imass').textContent='—';
+  }
+  [...jbox.children].forEach(b=>b.classList.toggle('on',b.textContent===sel));
+  document.getElementById('limit').classList.toggle('on',limited);
+  document.getElementById('movename').textContent=current;
+  document.getElementById('tlcur').textContent=current;
+  document.getElementById('playhead').style.left=(playhead*100)+'%';
+}
+function setMode(m){
+  document.querySelectorAll('#top .modes button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  if(m==='simulate'){refresh();}
+  if(m==='play'){playing=true;document.getElementById('tplay').textContent='Pause';}
+  else{playing=false;document.getElementById('tplay').textContent='Play';}
+}
+document.querySelectorAll('#top .modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+
+/* ---------- pose tween ---------- */
+let tween=null;
+function tweenTo(name){
+  POSES[name](); const target=clonePose();
+  const from={};for(const n of ORDER)from[n]=J[n].pos.clone();
+  tween={from,target,t:0,name}; current=name; playing=false; renderMoves(); refresh();
+}
+function stepTween(dt){
+  if(!tween)return;
+  tween.t=Math.min(1,tween.t+dt/.55);
+  const e=tween.t<.5?2*tween.t*tween.t:1-Math.pow(-2*tween.t+2,2)/2;
+  for(const n of ORDER)J[n].pos.lerpVectors(tween.from[n],tween.target[n],e);
+  solve();
+  if(tween.t>=1)tween=null;
+}
+
+/* ---------- dragging ---------- */
+const ray=new THREE.Raycaster(), mouse=new THREE.Vector2();
+let drag=null;
+function screenPos(v){
+  const p=v.clone().project(camera), r=cv.getBoundingClientRect();
+  return {x:(p.x*.5+.5)*r.width,y:(-p.y*.5+.5)*r.height};
+}
+function pick(mx,my){
+  let best=null,bd=15;
+  for(const n of ORDER){const s=screenPos(J[n].pos);const d=Math.hypot(s.x-mx,s.y-my);if(d<bd){bd=d;best=n;}}
+  return best;
+}
+function planePoint(mx,my,point){
+  const r=cv.getBoundingClientRect();
+  mouse.set(mx/r.width*2-1,-(my/r.height)*2+1);
+  ray.setFromCamera(mouse,camera);
+  const normal=camera.getWorldDirection(new THREE.Vector3()).negate();
+  const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,point);
+  const hit=new THREE.Vector3();
+  return ray.ray.intersectPlane(plane,hit)?hit:null;
+}
+function twoBone(side,target){
+  const up=side==='L'?'upperArm':'upperArm';
+  const A=J['shoulder'+side].pos, E=J['elbow'+side], W=J['wrist'+side];
+  const l1=E.len,l2=W.len;
+  const dvec=target.clone().sub(A); let d=dvec.length();
+  d=Math.max(Math.abs(l1-l2)+.001,Math.min(l1+l2-.001,d));
+  const u=dvec.clone().normalize();
+  const pole=E.pos.clone().sub(A).addScaledVector(u,-E.pos.clone().sub(A).dot(u));
+  if(pole.lengthSq()<1e-6)pole.set(0,0,1);
+  pole.normalize();
+  const a=(l1*l1-l2*l2+d*d)/(2*d), h=Math.sqrt(Math.max(0,l1*l1-a*a));
+  E.pos.copy(A).addScaledVector(u,a).addScaledVector(pole,h);
+  W.pos.copy(A).addScaledVector(u,d);
+  solve();
+}
+function applyDrag(n,target){
+  limited=false;
+  if(n==='pelvis'){const delta=target.clone().sub(J.pelvis.pos);shift(delta);solve();return;}
+  if(n==='handL'||n==='handR'||n==='wristL'||n==='wristR'){
+    const s=n.slice(-1), h=J['hand'+s];
+    let t=target.clone();
+    if(n.startsWith('hand')){
+      const dir=h.pos.clone().sub(J['wrist'+s].pos).normalize();
+      t=target.clone().addScaledVector(dir,-h.len);
+      twoBone(s,t); h.pos.copy(target); solve();
+    }else twoBone(s,t);
+    return;
+  }
+  if(n==='toeL'||n==='toeR'||n==='ankleL'||n==='ankleR'){
+    const s=n.slice(-1);
+    let t=target.clone();
+    if(n.startsWith('toe')){
+      const dir=J['toe'+s].pos.clone().sub(J['ankle'+s].pos).normalize();
+      t=target.clone().addScaledVector(dir,-J['toe'+s].len);
+    }
+    J['ankle'+s].pos.copy(t); solve();
+    if(n.startsWith('toe'))J['toe'+s].pos.copy(target),solve();
+    return;
+  }
+  if(J[n].group==='spine'||n==='head'){
+    const pivot=J[J[n].parent].pos;
+    const d0=J[n].pos.clone().sub(pivot),d1=target.clone().sub(pivot);
+    if(d0.lengthSq()>1e-6&&d1.lengthSq()>1e-6){
+      let ang=d0.angleTo(d1), lim=n==='head'?.6:1.15;
+      if(ang>lim){ang=lim;limited=true;}
+      const axis=d0.clone().cross(d1);
+      if(axis.lengthSq()>1e-8){
+        axis.normalize();
+        rotateAll(new THREE.Quaternion().setFromAxisAngle(axis,ang),pivot);
+        solve();
+      }
+    }
+    return;
+  }
+  J[n].pos.copy(target); solve();
+}
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect(), mx=e.clientX-r.left,my=e.clientY-r.top;
+  const hit=pick(mx,my);
+  cv.setPointerCapture(e.pointerId);
+  if(hit){sel=hit;tween=null;drag={n:hit};document.getElementById('stage').classList.add('drag');refresh();}
+  else drag={orbit:true,x:e.clientX,y:e.clientY};
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const r=cv.getBoundingClientRect();
+  if(drag.orbit){
+    orbit.az+=(e.clientX-drag.x)*.006; orbit.el=Math.max(-.3,Math.min(1.1,orbit.el+(e.clientY-drag.y)*.005));
+    drag.x=e.clientX;drag.y=e.clientY;return;
+  }
+  const p=planePoint(e.clientX-r.left,e.clientY-r.top,J[drag.n].pos);
+  if(p){applyDrag(drag.n,p);refresh();}
+});
+function endDrag(){drag=null;document.getElementById('stage').classList.remove('drag');limited=false;refresh();}
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('wheel',e=>{e.preventDefault();orbit.r=Math.max(2.6,Math.min(7,orbit.r+e.deltaY*.003));},{passive:false});
+
+/* hints + timeline */
+document.querySelectorAll('[data-try]').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.try;
+  if(k==='flip'){tweenTo('Handstand');setMode('pose');return;}
+  if(k==='spine'){sel='spineU';tweenTo('Handstand');sel='spineU';refresh();return;}
+  sel='handR';refresh();
+});
+const track=document.getElementById('track');
+function seek(e){const r=track.getBoundingClientRect();playhead=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+  const i=Math.min(kfs.length-1,Math.round(playhead*(kfs.length-1)));
+  current=moves[i%moves.length];renderMoves();refresh();}
+track.addEventListener('pointerdown',e=>{seek(e);track.setPointerCapture(e.pointerId);});
+track.addEventListener('pointermove',e=>{if(e.buttons)seek(e);});
+document.getElementById('tplay').onclick=()=>{
+  if(playing){playing=false;document.getElementById('tplay').textContent='Play';}
+  else{playing=true;setMode('play');}
+};
+
+/* ---------- loop ---------- */
+let last=performance.now(), acc=0;
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  stepTween(dt);
+  if(playing){acc+=dt;playhead=(playhead+dt*.18)%1;const i=Math.min(kfs.length-1,Math.round(playhead*(kfs.length-1)));
+    const m=moves[i%moves.length];if(m!==current){current=m;renderMoves();}}
+  updateCamera();
+  const c=updateScene(sel);
+  refresh();
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+POSES[current](); renderMoves(); resize(); refresh();
+requestAnimationFrame(frame);
+window.__mock={J,POSES,tweenTo,setVariant,applyDrag,get state(){return{current,sel,support:supportState()}}};
+</script>
+</body>
+</html>

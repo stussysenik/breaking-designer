@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breaking Designer — motion review</title>
+<!-- THROWAWAY REVIEW SURFACE. Procedural motion, NOT mocap. Watch realistic-enough
+     human motion across bodies / styles / extremes, locked to timing + music.
+     Grounding sources: docs/research/ and RESEARCH.md. Delete folder to undo. -->
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<style>
+:root{
+  --paper:oklch(.975 .005 250);--paper2:oklch(.951 .006 250);--paper3:oklch(.925 .008 250);
+  --ink:oklch(.27 .018 250);--ink2:oklch(.45 .014 250);--ink3:oklch(.60 .012 250);
+  --line:oklch(.865 .008 250);--line2:oklch(.928 .006 250);
+  --stage:oklch(.27 .016 250);--stageline:oklch(.40 .018 250);--stagetext:oklch(.87 .01 250);
+  --select:oklch(.50 .135 250);--hold:oklch(.56 .105 152);--slip:oklch(.60 .145 52);
+  --font:"Avenir Next Condensed","Avenir Next",sans-serif;--display:"Optima","Palatino",serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:12px;-webkit-font-smoothing:antialiased;user-select:none}
+button{font:inherit;color:inherit}
+#app{height:100vh;display:grid;grid-template-rows:42px minmax(0,1fr) 104px}
+
+/* top */
+#top{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--paper)}
+#top .mark{font-family:var(--display);font-size:16px}
+#top .sep{width:1px;height:16px;background:var(--line)}
+#top .mode{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+#top .move{font-family:var(--display);font-size:14px;color:var(--ink2)}
+#top .grow{flex:1}
+#top .tag{font-size:9px;letter-spacing:.12em;text-transform:uppercase;padding:3px 8px;border:1px solid var(--line);border-radius:2px;color:var(--ink3)}
+#top .tag.live{color:var(--select);border-color:color-mix(in oklch,var(--select) 45%,var(--line))}
+
+/* body */
+#body{display:grid;grid-template-columns:196px minmax(0,1fr) 230px;gap:8px;padding:8px;min-height:0}
+aside{min-height:0;overflow:auto;border:1px solid var(--line);background:var(--paper2);border-radius:2px}
+.cap{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);padding:11px 12px 7px;border-bottom:1px solid var(--line)}
+.list{display:flex;flex-direction:column;padding:4px}
+.item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-left:2px solid transparent;padding:6px 8px;color:var(--ink2);cursor:pointer;font-size:11px}
+.item:hover{background:color-mix(in oklch,var(--select) 7%,var(--paper2));color:var(--ink)}
+.item.on{border-left-color:var(--select);color:var(--ink);background:color-mix(in oklch,var(--select) 9%,var(--paper2))}
+.item .tag{margin-left:auto;font-size:9px;color:var(--ink3);letter-spacing:.08em}
+.sub{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);padding:10px 12px 0}
+.note{margin:8px 10px;padding:9px;border:1px solid var(--line);border-radius:2px;font-size:10px;line-height:1.55;color:var(--ink2)}
+.note b{display:block;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);font-weight:400;margin-bottom:5px}
+
+/* stage */
+#stage{position:relative;min-height:0;overflow:hidden;border:1px solid var(--line);background:var(--stage);border-radius:2px;cursor:grab}
+#stage.drag{cursor:grabbing}
+#stage canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:12px;top:10px;pointer-events:none;color:var(--stagetext)}
+#hud .sup{font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.65}
+#hud .val{font-family:var(--display);font-size:17px;margin-top:2px}
+#hud .co{font-size:10px;opacity:.62;margin-top:3px;font-variant-numeric:tabular-nums}
+#count{position:absolute;right:14px;top:10px;pointer-events:none;color:var(--stagetext);text-align:right}
+#count .n{font-family:var(--display);font-size:26px;line-height:1;opacity:.9}
+#count .l{font-size:9px;letter-spacing:.12em;text-transform:uppercase;opacity:.55}
+#pulse{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--stagetext);opacity:.45;pointer-events:none}
+#axis{position:absolute;right:12px;bottom:10px;color:var(--stagetext);opacity:.4;font-size:9px;letter-spacing:.08em;pointer-events:none}
+#limit{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--slip);opacity:0;transition:opacity .15s;pointer-events:none}
+#limit.on{opacity:1}
+
+/* inspector */
+#inspector .row{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:11px}
+#inspector .row:last-child{border-bottom:0}
+#inspector .row .k{color:var(--ink3);font-size:10px;letter-spacing:.05em;text-transform:uppercase}
+#inspector .row .v{font-variant-numeric:tabular-nums}
+#inspector .row .v.blue{color:var(--select)}
+#inspector .row .v.green{color:var(--hold)}
+#inspector .row .v.amber{color:var(--slip)}
+.seg{display:flex;gap:2px;padding:8px 10px;flex-wrap:wrap}
+.seg button{flex:1;min-width:54px;background:none;border:1px solid var(--line);border-radius:2px;padding:5px 4px;font-size:10px;color:var(--ink3);cursor:pointer}
+.seg button.on{color:var(--select);border-color:var(--select);background:color-mix(in oklch,var(--select) 8%,var(--paper2))}
+input[type=range]{width:100%;accent-color:var(--select)}
+
+/* timeline */
+#timeline{border-top:1px solid var(--line);background:var(--paper);display:flex;flex-direction:column;justify-content:center;padding:0 16px;gap:9px}
+#tlhead{display:flex;align-items:center;gap:10px}
+#tlhead .lab{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3)}
+#tlhead .cur{font-family:var(--display);font-size:14px}
+#tlhead .grow{flex:1}
+#tlhead button{background:none;border:1px solid var(--line);border-radius:2px;padding:3px 11px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);cursor:pointer}
+#tlhead button:hover{color:var(--ink);border-color:var(--ink3)}
+#tlhead button.on{color:var(--select);border-color:var(--select)}
+#bpm{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--ink3)}
+#bpm input{width:92px}
+#track{position:relative;height:30px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);cursor:ew-resize}
+#beats{position:absolute;inset:0}
+#beats i{position:absolute;top:0;bottom:0;width:1px;background:var(--line2)}
+#beats i.bar{background:var(--line)}
+#beats i.eight{background:color-mix(in oklch,var(--select) 40%,var(--line))}
+#playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--select);pointer-events:none}
+#playhead::after{content:"";position:absolute;top:-1px;left:-4px;width:10px;height:6px;background:var(--select)}
+#ticks{display:flex;justify-content:space-between;font-size:9px;color:var(--ink3);font-variant-numeric:tabular-nums}
+@media (max-width:980px){#body{grid-template-columns:160px minmax(0,1fr)}#inspector{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <span class="mark">Breaking Designer</span><span class="sep"></span>
+    <span class="mode">Motion review</span>
+    <span class="move" id="movename">Handstand freeze</span>
+    <span class="grow"></span>
+    <span class="tag" id="styletag">breaking</span>
+    <span class="tag live">procedural · not mocap</span>
+  </header>
+
+  <div id="body">
+    <aside id="moves">
+      <div class="cap">Moves</div>
+      <div class="list" id="movelist"></div>
+      <div class="note">
+        <b>Watching</b>
+        Motion is procedurally animated, not captured. Weight, arcs and follow-through are authored; sources and real-data options are in <i>RESEARCH.md</i>.
+      </div>
+    </aside>
+
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="hud"><div class="sup">Body / range</div><div class="val" id="bodyval">Learner · natural</div><div class="co" id="demand">wrist 90° · shoulder 165°</div></div>
+      <div id="count"><div class="n" id="beatn">1</div><div class="l">of 8 · count</div></div>
+      <div id="limit">joint limit reached</div>
+      <div id="pulse">kick · snare · hat · bass</div>
+      <div id="axis">drag: orbit · wheel: zoom</div>
+    </div>
+
+    <aside id="inspector">
+      <div class="cap">Body</div>
+      <div class="seg" id="bodies"></div>
+      <div class="cap">Range of motion</div>
+      <div class="seg" id="ranges"></div>
+      <div class="cap">Timing</div>
+      <div class="row"><span class="k">Tempo</span><span class="v blue" id="itempo">92 BPM</span></div>
+      <div class="row"><span class="k">Phrase</span><span class="v" id="iphrase">8-count</span></div>
+      <div class="row"><span class="k">Beat</span><span class="v" id="ibeat">1.00</span></div>
+      <div class="row"><span class="k">Stance</span><span class="v green" id="istand">hands</span></div>
+      <div class="cap">Demand</div>
+      <div class="row"><span class="k">Joint load</span><span class="v" id="iload">—</span></div>
+      <div class="row"><span class="k">Flex need</span><span class="v" id="iflex">—</span></div>
+      <div class="row"><span class="k">Proportion</span><span class="v" id="iprop">—</span></div>
+    </aside>
+  </div>
+
+  <footer id="timeline">
+    <div id="tlhead">
+      <button id="play">Play</button>
+      <button id="music" class="on">Music</button>
+      <span class="lab">Timeline · 16 beats</span>
+      <span class="grow"></span>
+      <div id="bpm"><span>BPM</span><input id="bpmr" type="range" min="70" max="130" step="1" value="92"><span id="bpmv">92</span></div>
+    </div>
+    <div id="track"><div id="beats"></div><div id="playhead"></div></div>
+    <div id="ticks"><span>1</span><span>4</span><span>8</span><span>12</span><span>16</span></div>
+  </footer>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------------- rig definition ---------------- */
+// name, parent, offset from parent (metres, rest orientation = arms down)
+const BONES=[
+ ['root',null,[0,0,0]],
+ ['sp1','root',[0,.12,0]],['sp2','sp1',[0,.14,0]],['sp3','sp2',[0,.16,0]],
+ ['neck','sp3',[0,.10,0]],['head','neck',[0,.16,0]],
+ ['clavL','sp3',[.14,.02,0]],['shL','clavL',[.06,0,0]],['elL','shL',[0,-.28,0]],
+ ['wrL','elL',[0,-.26,0]],['hdL','wrL',[0,-.09,0]],
+ ['clavR','sp3',[-.14,.02,0]],['shR','clavR',[-.06,0,0]],['elR','shR',[0,-.28,0]],
+ ['wrR','elR',[0,-.26,0]],['hdR','wrR',[0,-.09,0]],
+ ['hipL','root',[.09,-.04,0]],['knL','hipL',[0,-.42,0]],['anL','knL',[0,-.40,0]],['ftL','anL',[0,-.06,.12]],
+ ['hipR','root',[-.09,-.04,0]],['knR','hipR',[0,-.42,0]],['anR','knR',[0,-.40,0]],['ftR','anR',[0,-.06,.12]]
+];
+const RIG={}; const ORDER=[];
+for(const [n,p,o] of BONES){RIG[n]={n,p,off:new THREE.Vector3(...o),a:[0,0,0],children:[]};ORDER.push(n);}
+for(const n of ORDER)if(RIG[n].p)RIG[RIG[n].p].children.push(n);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const D2R=Math.PI/180;
+function qEuler(a){return new THREE.Quaternion().setFromEuler(new THREE.Euler(a[0]*D2R,a[1]*D2R,a[2]*D2R,'XYZ'));}
+
+/* ---------------- bodies + range ---------------- */
+const BODIES={
+ 'Learner':{scale:.92,flex:.72,mass:.85,prop:'shorter reach',note:'developing'},
+ 'Compact':{scale:.96,flex:1.0,mass:1.12,prop:'power build',note:'power'},
+ 'Long':{scale:1.10,flex:.92,mass:.9,prop:'long leverage',note:'long'},
+ 'Flexible':{scale:1.0,flex:1.4,mass:.82,prop:'contortion range',note:'flexible'}
+};
+const RANGES={'Natural':1.0,'Extended':1.2,'Extreme':1.5};
+// joint-type max angle (deg) before clamp
+const LIMIT={sp:60, neck:55, head:50, clav:40, sh:170, el:145, wr:85, hip:130, kn:140, an:55, ft:45};
+function typeOf(n){
+  if(n.startsWith('sp'))return'sp'; if(n==='neck')return'neck'; if(n==='head')return'head';
+  if(n.startsWith('clav'))return'clav'; if(n.startsWith('sh'))return'sh'; if(n.startsWith('el'))return'el';
+  if(n.startsWith('wr'))return'wr'; if(n.startsWith('hd'))return'wr';
+  if(n.startsWith('hip'))return'hip'; if(n.startsWith('kn'))return'kn';
+  if(n.startsWith('an'))return'an'; if(n.startsWith('ft'))return'ft'; return'sp';
+}
+
+/* ---------------- moves: analytic generators (angles in degrees) ---------------- */
+// each gen(b, body, amp) -> {root:[x,y,z], rootRot:[rx,ry,rz], a:{joint:[rx,ry,rz]}}
+// b = continuous beat position (float). amp = range multiplier from body+range.
+const MOVES=[
+ {id:'handstand',name:'Handstand freeze',style:'breaking',bpm:92,stand:'hands',
+  load:'wrist + shoulder',flex:'shoulder 170° · wrist 90°',
+  gen(b,body,amp){
+   const s=Math.sin(b*Math.PI/4), a={};
+   a.sp1=[-2+3*s,0,2*s]; a.sp2=[4*s,0,-2*s]; a.sp3=[-2,0,2*s];
+   a.shL=[178-4*s,0,-6]; a.shR=[178+4*s,0,6]; a.elL=[0,0,0]; a.elR=[-8,0,0];
+   a.wrL=[-6,0,0]; a.wrR=[-6,0,0];
+   a.hipL=[8*s,0,7]; a.hipR=[-8*s,0,-7]; a.knL=[-6,0,0]; a.knR=[-12,0,0];
+   a.neck=[-6,0,0]; a.head=[-4,0,0];
+   return {root:[.02*s,.90+.012*Math.sin(b*Math.PI*2),0],rootRot:[180,3*s,2*s],a};
+  }},
+ {id:'windmill',name:'Windmill',style:'breaking',bpm:100,stand:'hands',
+  load:'shoulder + trunk rotation',flex:'shoulder 170° · hip 130°',
+  gen(b,body,amp){
+   const sc=Math.sin(b*Math.PI), a={};
+   a.sp1=[-2,0,4*sc]; a.sp2=[3*sc,0,-3*sc]; a.sp3=[-2,0,3*sc];
+   a.shL=[179,0,-4]; a.shR=[179,0,4]; a.elL=[-3,0,0]; a.elR=[-3,0,0];
+   a.hipL=[12*sc,0,26*sc]; a.hipR=[-12*sc,0,-26*sc]; a.knL=[-10,0,0]; a.knR=[-10,0,0];
+   a.neck=[-5,0,0]; a.head=[-3,0,6*sc];
+   return {root:[0,.90+.01*Math.sin(b*Math.PI*4),0],rootRot:[180,b*45,0],a};
+  }},
+ {id:'flare',name:'Flare',style:'breaking',bpm:108,stand:'hands',
+  load:'hip abduction + wrist',flex:'hip 130° · wrist 90°',
+  gen(b,body,amp){
+   const sc=Math.sin(b*Math.PI), a={};
+   a.sp1=[-3,0,3*sc]; a.sp2=[2*sc,0,-2*sc]; a.sp3=[-2,0,2*sc];
+   a.shL=[179,0,-6]; a.shR=[179,0,6]; a.elL=[-2,0,0]; a.elR=[-2,0,0];
+   a.hipL=[14*sc,0,38]; a.hipR=[-14*sc,0,-38]; a.knL=[-14,0,0]; a.knR=[-14,0,0];
+   a.neck=[-5,0,0]; a.head=[-3,0,5*sc];
+   return {root:[0,.88+.015*Math.sin(b*Math.PI*4),0],rootRot:[180,-b*60,0],a};
+  }},
+ {id:'footwork',name:'Footwork',style:'breaking',bpm:96,stand:'mixed',
+  load:'hip + knee + wrist',flex:'hip 120° · knee 140°',
+  gen(b,body,amp){
+   const st=Math.sin(b*Math.PI), a={};
+   a.sp1=[12,0,2*st]; a.sp2=[8,0,-2*st]; a.sp3=[4,0,2*st];
+   a.hipL=[18*st,0,22]; a.hipR=[-18*st,0,-22]; a.knL=[-60-12*st,0,0]; a.knR=[-60+12*st,0,0];
+   a.shL=[24,0,-14]; a.shR=[24,0,14]; a.elL=[-26,0,0]; a.elR=[-26,0,0]; a.wrL=[-10,0,0]; a.wrR=[-10,0,0];
+   a.neck=[-6,0,0]; a.head=[-4,0,0];
+   return {root:[.02*st,.64+.015*Math.sin(b*Math.PI*2),0],rootRot:[8,0,4*st],a};
+  }},
+ {id:'toprock',name:'Top rock',style:'hip-hop',bpm:96,stand:'feet',
+  load:'light · full body groove',flex:'hip 60°',
+  gen(b,body,amp){
+   const s=Math.sin(b*Math.PI), a={};
+   a.sp1=[3,0,3*s]; a.sp2=[-2*s,0,-3*s]; a.sp3=[2,0,4*s];
+   a.hipL=[14*Math.max(0,s),0,6]; a.hipR=[14*Math.max(0,-s),0,-6];
+   a.knL=[-26*Math.max(0,s),0,0]; a.knR=[-26*Math.max(0,-s),0,0];
+   a.shL=[8,0,-26-14*s]; a.shR=[8,0,26-14*s]; a.elL=[-38,0,0]; a.elR=[-38,0,0];
+   a.neck=[-2,0,0]; a.head=[0,0,3*s];
+   return {root:[.05*s,.93+.02*Math.abs(s),0],rootRot:[0,6*s,4*s],a};
+  }},
+ {id:'bridge',name:'Back bridge',style:'flexibility',bpm:80,stand:'mixed',
+  load:'spinal extension',flex:'spine 60° · hip 130°',
+  gen(b,body,amp){
+   const c=((b%8)+8)%8; let e=0;
+   if(c<2)e=c/2; else if(c<6)e=1; else e=(8-c)/2;
+   e=e*e*(3-2*e); const a={};
+   a.sp1=[-22*e,0,0]; a.sp2=[-26*e,0,0]; a.sp3=[-22*e,0,0];
+   a.hipL=[20*e,0,8*e]; a.hipR=[20*e,0,-8*e]; a.knL=[-34*e,0,0]; a.knR=[-34*e,0,0];
+   a.shL=[-38*e,0,-10*e]; a.shR=[-38*e,0,10*e]; a.elL=[-18*e,0,0]; a.elR=[-18*e,0,0];
+   a.neck=[-10*e,0,0]; a.head=[-8*e,0,0];
+   return {root:[0,.93-.30*e,0],rootRot:[-10*e,0,0],a};
+  }}
+];
+
+/* ---------------- scene ---------------- */
+const cv=document.getElementById('cv');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x3a3d41);
+const camera=new THREE.PerspectiveCamera(34,1,.1,60);
+const orbit={az:.42,el:.12,r:4.5,target:V(0,1,0)};
+scene.add(new THREE.AmbientLight(0xffffff,1.25));
+const key=new THREE.DirectionalLight(0xfff4e6,2.4);key.position.set(2.5,5,4);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=3;key.shadow.camera.bottom=-3;scene.add(key);
+const fill=new THREE.DirectionalLight(0xcfe0ff,.9);fill.position.set(-3,2,-2);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffffff,.6);rim.position.set(0,2,-5);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0x303337,roughness:.95}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(14,28,0x565a5e,0x45494d);grid.position.y=.002;scene.add(grid);
+const circle=new THREE.Mesh(new THREE.RingGeometry(1.15,1.17,64),new THREE.MeshBasicMaterial({color:0x5a5e62,side:THREE.DoubleSide,transparent:true,opacity:.5}));
+circle.rotation.x=-Math.PI/2;circle.position.y=.003;scene.add(circle);
+
+const matBody=new THREE.MeshStandardMaterial({color:0xe3e0d6,roughness:.5,metalness:.04});
+const matSpine=new THREE.MeshStandardMaterial({color:0xcdd4cf,roughness:.45,metalness:.1});
+const matJoint=new THREE.MeshStandardMaterial({color:0xb9bdb7,roughness:.55});
+const matHead=new THREE.MeshStandardMaterial({color:0xeae7dd,roughness:.6});
+const unit=new THREE.CylinderGeometry(1,1,1,10);
+const meshes={}, joints={};
+for(const n of ORDER){
+  const j=RIG[n];
+  if(j.p){
+    const isSp=n.startsWith('sp')||n==='neck';
+    const m=new THREE.Mesh(unit,isSp?matSpine:matBody);m.castShadow=true;scene.add(m);meshes[n]=m;
+  }
+  const isHead=n==='head', r=isHead?.085:(n.startsWith('hd')?.032:(n.startsWith('ft')?.038:.045));
+  const s=new THREE.Mesh(new THREE.SphereGeometry(r,14,12),isHead?matHead:matJoint);s.castShadow=true;scene.add(s);joints[n]=s;
+}
+const contacts={};
+for(const n of ['hdL','hdR','ftL','ftR']){
+  const c=new THREE.Mesh(new THREE.RingGeometry(.05,.075,22),new THREE.MeshBasicMaterial({color:0x4d9fb8,side:THREE.DoubleSide,transparent:true,opacity:.8}));
+  c.rotation.x=-Math.PI/2;c.visible=false;scene.add(c);contacts[n]=c;
+}
+const comDot=new THREE.Mesh(new THREE.SphereGeometry(.028,12,10),new THREE.MeshBasicMaterial({color:0xd99a4d}));scene.add(comDot);
+
+/* motion trail */
+const TRAILN=48;
+const trailGeo=new THREE.BufferGeometry();trailGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(TRAILN*3),3));
+const trail=new THREE.Line(trailGeo,new THREE.LineBasicMaterial({color:0x9fd7e8,transparent:true,opacity:.28}));trail.frustumCulled=false;scene.add(trail);
+let trailPts=[];
+
+function resize(){const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(cv);addEventListener('resize',resize);
+function updateCamera(){
+  camera.position.set(orbit.target.x+orbit.r*Math.sin(orbit.az)*Math.cos(orbit.el),orbit.target.y+orbit.r*Math.sin(orbit.el),orbit.target.z+orbit.r*Math.cos(orbit.az)*Math.cos(orbit.el));
+  camera.lookAt(orbit.target);
+}
+
+/* ---------------- pose application ---------------- */
+let limiter=false;
+function clearAngles(){for(const n of ORDER)RIG[n].a=[0,0,0];}
+function applyAngles(src,body,amp){
+  clearAngles();
+  for(const k in src.a){
+    if(!RIG[k])continue;
+    const raw=src.a[k], lim=LIMIT[typeOf(k)]*amp;
+    const out=raw.map(v=>{const c=Math.max(-lim,Math.min(lim,v));if(Math.abs(c-v)>.5)limiter=true;return c;});
+    RIG[k].a=out;
+  }
+  RIG.root.a=src.rootRot;
+}
+const mass={pelvis:8,sp:7,head:5,arm:1.5,hand:.6,leg:3,foot:.5};
+function massOf(n){
+  if(n==='root')return 8;if(n.startsWith('sp')||n==='neck')return 7;if(n==='head')return 5;
+  if(n.startsWith('clav')||n.startsWith('sh'))return 2;if(n.startsWith('el'))return 1.5;
+  if(n.startsWith('wr')||n.startsWith('hd'))return .8;if(n.startsWith('hip'))return 2;
+  if(n.startsWith('kn'))return 3;if(n.startsWith('an'))return 1.5;if(n.startsWith('ft'))return .5;return 1;
+}
+function updateRig(src,body){
+  const scale=body.scale, thick=Math.cbrt(body.mass);
+  let total=0;const com=V(0,0,0);
+  function walk(n,pPos,pQ){
+    const j=RIG[n];
+    const localQ=qEuler(j.a);
+    const wQ=pQ.clone().multiply(localQ);
+    const wP=pPos.clone().add(j.off.clone().multiplyScalar(scale).applyQuaternion(pQ));
+    j.wP=wP;j.wQ=wQ;
+    if(j.p){
+      const m=meshes[n], delta=wP.clone().sub(pPos), len=delta.length();
+      m.position.copy(pPos).add(wP).multiplyScalar(.5);
+      m.quaternion.setFromUnitVectors(V(0,1,0),delta.clone().normalize());
+      const rr=(n.startsWith('sp')||n==='neck'?.046:.030)*thick;
+      m.scale.set(rr,len,rr);
+    }
+    joints[n].position.copy(wP);
+    joints[n].scale.setScalar(thick);
+    const mm=massOf(n);com.addScaledVector(wP,mm);total+=mm;
+    for(const c of j.children)walk(c,wP,wQ);
+  }
+  const rootP=V(...src.root);
+  walk('root',rootP,new THREE.Quaternion());
+  com.divideScalar(total);comDot.position.copy(com);
+  for(const n in contacts){
+    const p=joints[n].position;contacts[n].visible=p.y<.09;contacts[n].position.set(p.x,.005,p.z);
+  }
+  return {com,rootP};
+}
+
+/* ---------------- audio (synced to motion clock) ---------------- */
+let AC=null,master=null,noiseBuf=null;
+let playing=false,musicOn=true,bpm=92,beatPos=0;
+let anchorBeat=0,anchorPerf=0,audioAnchor=0,nextBeat=0;
+function ensureAudio(){
+  if(!AC){
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    master=AC.createGain();master.gain.value=.55;master.connect(AC.destination);
+    const len=AC.sampleRate*.4;noiseBuf=AC.createBuffer(1,len,AC.sampleRate);
+    const d=noiseBuf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  }
+  if(AC.state==='suspended')AC.resume();
+}
+function env(g,t,a,d,peak){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);}
+function kick(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);env(g,t,.004,.18,.9);o.connect(g);g.connect(master);o.start(t);o.stop(t+.22);}
+function snare(t){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=1400;const g=AC.createGain();env(g,t,.002,.14,.5);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+.16);}
+function hat(t){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=7000;const g=AC.createGain();env(g,t,.001,.045,.16);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+.06);}
+function bass(t,freq){const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o.frequency.value=freq;f.type='lowpass';f.frequency.value=420;env(g,t,.01,.22,.22);o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+.26);}
+function playBeat(n,t){
+  const m=((n%8)+8)%8;
+  if(m===0||m===4)kick(t);
+  if(m===2||m===6)snare(t);
+  hat(t);
+  if(m===0)bass(t,55);if(m===3)bass(t,65.4);if(m===4)bass(t,73.4);if(m===6)bass(t,49);
+}
+function anchor(b){anchorBeat=b;anchorPerf=performance.now()/1000;if(AC)audioAnchor=AC.currentTime+.06;nextBeat=Math.ceil(b);}
+function schedule(){
+  if(!AC||!musicOn)return;
+  const spb=60/bpm;
+  while(nextBeat<beatPos+1.5){
+    const when=audioAnchor+(nextBeat-anchorBeat)*spb;
+    if(when>AC.currentTime-.02)playBeat(nextBeat,when);
+    nextBeat++;
+  }
+}
+
+/* ---------------- UI ---------------- */
+let current=MOVES[0],bodyKey='Learner',rangeKey='Natural';
+const $=id=>document.getElementById(id);
+function renderMoves(){
+  $('movelist').innerHTML='';
+  MOVES.forEach((m,i)=>{const b=document.createElement('button');b.className='item'+(m===current?' on':'');
+    b.innerHTML=`${m.name}<span class="tag">${m.style.slice(0,4).toUpperCase()}</span>`;
+    b.onclick=()=>selectMove(i);$('movelist').appendChild(b);});
+  $('movename').textContent=current.name;$('styletag').textContent=current.style;
+  $('itempo').textContent=bpm+' BPM';$('iload').textContent=current.load;$('iflex').textContent=current.flex;
+  $('demand').textContent=current.flex;
+}
+function renderSegs(){
+  $('bodies').innerHTML='';for(const k in BODIES){const b=document.createElement('button');b.textContent=k;b.className=k===bodyKey?'on':'';b.onclick=()=>{bodyKey=k;renderSegs();refreshChrome();};$('bodies').appendChild(b);}
+  $('ranges').innerHTML='';for(const k in RANGES){const b=document.createElement('button');b.textContent=k;b.className=k===rangeKey?'on':'';b.onclick=()=>{rangeKey=k;renderSegs();refreshChrome();};$('ranges').appendChild(b);}
+}
+const beatsBox=$('beats');
+for(let i=0;i<=16;i++){const e=document.createElement('i');e.className=i%8===0?'eight':i%4===0?'bar':'';e.style.left=(i/16*100)+'%';beatsBox.appendChild(e);}
+function selectMove(i){
+  current=MOVES[i];bpm=current.bpm;$('bpmr').value=bpm;$('bpmv').textContent=bpm;
+  renderMoves();trailPts=[];
+  if(playing)anchor(beatPos);
+}
+$('bodies');$('ranges');renderSegs();renderMoves();
+$('play').onclick=()=>{
+  if(!playing){ensureAudio();playing=true;anchor(beatPos);$('play').textContent='Pause';$('play').classList.add('on');}
+  else{playing=false;$('play').textContent='Play';$('play').classList.remove('on');}
+};
+$('music').onclick=()=>{
+  musicOn=!musicOn;$('music').classList.toggle('on',musicOn);
+  if(musicOn){ensureAudio();anchor(beatPos);}else if(master)master.gain.value=0;
+  if(master)master.gain.value=musicOn?.55:0;
+};
+$('bpmr').oninput=e=>{bpm=+e.target.value;$('bpmv').textContent=bpm;$('itempo').textContent=bpm+' BPM';if(playing)anchor(beatPos);};
+const track=$('track');
+function seek(e){const r=track.getBoundingClientRect();beatPos=Math.max(0,Math.min(16,(e.clientX-r.left)/r.width*16));anchor(beatPos);trailPts=[];}
+track.addEventListener('pointerdown',e=>{seek(e);track.setPointerCapture(e.pointerId);});
+track.addEventListener('pointermove',e=>{if(e.buttons)seek(e);});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();$('play').click();}});
+
+/* orbit */
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);$('stage').classList.add('drag');});
+cv.addEventListener('pointermove',e=>{if(!drag)return;orbit.az+=(e.clientX-drag.x)*.006;orbit.el=Math.max(-.3,Math.min(1.1,orbit.el+(e.clientY-drag.y)*.005));drag.x=e.clientX;drag.y=e.clientY;});
+const endDrag=()=>{drag=null;$('stage').classList.remove('drag');};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('wheel',e=>{e.preventDefault();orbit.r=Math.max(2.4,Math.min(7,orbit.r+e.deltaY*.003));},{passive:false});
+
+function refreshChrome(){
+  const body=BODIES[bodyKey],amp=RANGES[rangeKey]*(.6+.4*body.flex);
+  $('bodyval').textContent=bodyKey+' · '+rangeKey;
+  $('iprop').textContent=body.prop;
+}
+
+/* ---------------- loop ---------------- */
+let last=performance.now();
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  if(playing){
+    if(AC&&musicOn)beatPos=anchorBeat+(AC.currentTime-audioAnchor)/(60/bpm);
+    else beatPos=anchorBeat+(performance.now()/1000-anchorPerf)/(60/bpm);
+    beatPos=Math.max(0,beatPos);
+    schedule();
+  }
+  const body=BODIES[bodyKey],amp=RANGES[rangeKey]*(.6+.4*body.flex);
+  limiter=false;
+  const src=current.gen(beatPos,body,amp);
+  applyAngles(src,body,amp);
+  const {com}=updateRig(src,body);
+  // trail of the head
+  const hp=joints.head.position.clone();
+  trailPts.push(hp);if(trailPts.length>TRAILN)trailPts.shift();
+  const arr=trailGeo.attributes.position.array;
+  for(let i=0;i<TRAILN;i++){const p=trailPts[Math.min(i,trailPts.length-1)]||hp;arr[i*3]=p.x;arr[i*3+1]=p.y;arr[i*3+2]=p.z;}
+  trailGeo.attributes.position.needsUpdate=true;trail.visible=trailPts.length>4;
+
+  updateCamera();
+  $('playhead').style.left=((beatPos%16)/16*100)+'%';
+  $('beatn').textContent=(((Math.floor(beatPos)%8)+8)%8)+1;
+  $('ibeat').textContent=(beatPos%16).toFixed(2);
+  const stance=[ 'hdL','hdR','ftL','ftR'].filter(n=>joints[n].position.y<.09);
+  const st=stance.some(n=>n[0]==='h')?(stance.some(n=>n[0]==='f')?'mixed':'hands'):(stance.length?'feet':'flight');
+  $('istand').textContent=st;$('istand').className='v '+(st==='hands'||st==='feet'?'green':'amber');
+  $('limit').classList.toggle('on',limiter);
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+resize();refreshChrome();renderMoves();requestAnimationFrame(frame);
+window.__motion={MOVES,BODIES,RANGES,joints,RIG,get state(){return{move:current.id,body:bodyKey,range:rangeKey,bpm,beat:+beatPos.toFixed(2),playing,musicOn};},select:(id)=>{const i=MOVES.findIndex(m=>m.id===id);if(i>=0)selectMove(i);},setBody:k=>{bodyKey=k;renderSegs();refreshChrome();},setRange:k=>{rangeKey=k;renderSegs();refreshChrome();}};
+</script>
+</body>
+</html>

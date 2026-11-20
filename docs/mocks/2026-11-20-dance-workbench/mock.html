@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breaking Designer — interaction prototype</title>
+<!-- THROWAWAY PROTOTYPE. Question: what should the workbench look like, and how big is the system?
+     Three structurally different variants on ?variant=A|B|C. Delete this folder to undo. -->
+<style>
+:root{
+  --paper:oklch(0.975 0.005 250);
+  --paper2:oklch(0.945 0.007 250);
+  --paper3:oklch(0.915 0.009 250);
+  --ink:oklch(0.27 0.018 250);
+  --ink2:oklch(0.45 0.014 250);
+  --ink3:oklch(0.60 0.012 250);
+  --line:oklch(0.865 0.008 250);
+  --line2:oklch(0.925 0.006 250);
+  --stage:oklch(0.285 0.016 250);
+  --stage2:oklch(0.235 0.014 250);
+  --stageline:oklch(0.40 0.018 250);
+  --stagetext:oklch(0.86 0.01 250);
+  --select:oklch(0.50 0.135 250);
+  --hold:oklch(0.56 0.105 152);
+  --slip:oklch(0.60 0.145 52);
+  --contact:oklch(0.55 0.095 198);
+  --font:"Avenir Next Condensed","Avenir Next",sans-serif;
+  --display:"Optima","Palatino",serif;
+  --row:24px;
+  --gut:8px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:12px;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+#app{height:100vh;width:100vw}
+.lbl{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink3)}
+.lbl-on{color:var(--stagetext);opacity:.62}
+.val{font-variant-numeric:tabular-nums}
+.hair{border-top:1px solid var(--line)}
+.tag{border:1px solid var(--line);border-radius:2px;padding:1px 5px;font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.tag-hold{color:var(--hold);border-color:color-mix(in oklch,var(--hold) 40%,var(--line))}
+.tag-slip{color:var(--slip);border-color:color-mix(in oklch,var(--slip) 40%,var(--line))}
+.tag-sel{color:var(--select);border-color:color-mix(in oklch,var(--select) 40%,var(--line))}
+
+/* top chrome */
+.top{height:36px;display:flex;align-items:center;gap:16px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--paper)}
+.top .name{font-family:var(--display);font-size:15px;letter-spacing:.01em}
+.top .modes{display:flex;gap:2px}
+.top .modes button{padding:4px 9px;border-radius:2px;color:var(--ink2)}
+.top .modes button.on{background:var(--ink);color:var(--paper)}
+.top .grow{flex:1}
+.top .mini{display:flex;gap:10px;align-items:center;color:var(--ink2)}
+.top .mini button:hover{color:var(--ink)}
+
+/* stage */
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:3px;overflow:hidden;min-height:0}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage .hud{position:absolute;left:10px;top:9px;display:flex;gap:10px;align-items:center;pointer-events:none}
+.stage .hud-right{position:absolute;right:10px;top:9px;display:flex;gap:8px;pointer-events:none}
+.stage .corner{position:absolute;left:10px;bottom:8px;color:var(--stagetext);opacity:.55;font-size:10px;letter-spacing:.09em;text-transform:uppercase;pointer-events:none}
+.verdict{position:absolute;right:10px;bottom:9px;display:flex;gap:8px;align-items:baseline;pointer-events:none}
+.verdict b{font-family:var(--display);font-size:17px;font-weight:400}
+.verdict .cause{font-size:10px;color:var(--stagetext);opacity:.72}
+.v-hold b{color:var(--hold)} .v-slip b{color:var(--slip)} .v-inf b{color:var(--slip)}
+.stage.dark .verdict .cause{color:var(--stagetext)}
+
+/* controls */
+.controls{border-left:1px solid var(--line);background:var(--paper2);overflow:auto;min-height:0}
+.sect{padding:10px 12px;border-bottom:1px solid var(--line)}
+.sect h3{margin:0 0 8px;font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);font-weight:400}
+.row{display:flex;align-items:center;justify-content:space-between;height:var(--row);gap:8px}
+.row span:first-child{color:var(--ink2)}
+.moves{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.moves button{text-align:left;padding:5px 7px;border:1px solid var(--line);border-radius:2px;background:var(--paper);font-size:11px}
+.moves button.on{border-color:var(--select);color:var(--select);background:color-mix(in oklch,var(--select) 6%,var(--paper))}
+.moves button:hover{border-color:var(--ink3)}
+.slider{width:100%;accent-color:var(--select);height:12px}
+.note{font-size:10px;line-height:1.45;color:var(--ink3);max-width:34ch}
+.kbd{font-size:10px;color:var(--ink3)}
+.empty{border:1px dashed var(--line);border-radius:2px;padding:12px;color:var(--ink3);font-size:11px;line-height:1.5}
+
+/* timeline */
+.timeline{border-top:1px solid var(--line);background:var(--paper);min-height:0;display:flex;flex-direction:column}
+.tl-top{height:30px;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid var(--line2)}
+.tl-top button{padding:3px 8px;border:1px solid var(--line);border-radius:2px}
+.tl-body{flex:1;position:relative;overflow:hidden}
+.tl-grid{position:absolute;inset:0;background-image:linear-gradient(to right,var(--line2) 1px,transparent 1px);background-size:64px 100%}
+.tl-rule{position:absolute;left:12px;right:12px;height:1px;background:var(--line);opacity:.7}
+.tl-block{position:absolute;height:16px;border:1px solid var(--line);border-radius:2px;background:color-mix(in oklch,var(--paper3) 60%,var(--paper));font-size:10px;padding:1px 5px;color:var(--ink2);white-space:nowrap;overflow:hidden}
+.tl-block.on{border-color:var(--select);color:var(--select)}
+.tl-key{position:absolute;width:8px;height:8px;background:var(--paper);border:1px solid var(--ink2);transform:rotate(45deg) translate(-50%,-50%)}
+.tl-key.on{background:var(--select);border-color:var(--select)}
+.tl-anchor{position:absolute;width:1px;height:12px;background:var(--contact)}
+.tl-head{position:absolute;top:0;bottom:0;width:1px;background:var(--select)}
+.tl-head:before{content:"";position:absolute;top:0;left:-4px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid var(--select)}
+.tl-label{position:absolute;left:12px;color:var(--ink3);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+
+/* variant A */
+#app.vA{display:grid;grid-template-columns:minmax(0,1fr) 296px;grid-template-rows:36px minmax(0,1fr) 132px}
+.vA .top{grid-column:1/3}
+.vA .stage{grid-column:1;grid-row:2;margin:8px}
+.vA .controls{grid-column:2;grid-row:2;margin:8px 8px 8px 0;border:1px solid var(--line);border-radius:3px}
+.vA .timeline{grid-column:1/3;grid-row:3}
+
+/* variant B — studio wall: body first */
+#app.vB{display:block;position:relative;background:var(--stage2)}
+.vB .top{position:absolute;z-index:3;left:12px;right:12px;top:12px;height:34px;border:1px solid var(--stageline);border-radius:2px;background:oklch(0.30 0.016 250);color:var(--stagetext)}
+.vB .top .name{color:var(--stagetext)}
+.vB .top .modes button{color:var(--stagetext);opacity:.6}
+.vB .top .modes button.on{background:var(--stagetext);color:var(--stage2);opacity:1}
+.vB .top .mini{color:var(--stagetext)}
+.vB .stage{position:absolute;inset:0;border:0;border-radius:0}
+.vB .rail{position:absolute;z-index:2;left:12px;top:60px;display:flex;flex-direction:column;gap:4px;width:112px}
+.vB .rail button{text-align:left;padding:7px 9px;border:1px solid var(--stageline);border-radius:2px;color:var(--stagetext);font-family:var(--display);font-size:13px;background:oklch(0.31 0.016 250)}
+.vB .rail button.on{background:var(--stagetext);color:var(--stage2);border-color:var(--stagetext)}
+.vB .controls{position:absolute;z-index:3;right:12px;top:60px;width:250px;max-height:calc(100vh - 200px);border:1px solid var(--stageline);border-radius:2px;background:oklch(0.31 0.016 250);color:var(--stagetext)}
+.vB .controls .sect{border-color:var(--stageline)}
+.vB .controls h3,.vB .controls .row span:first-child,.vB .controls .note,.vB .controls .lbl{color:var(--stagetext);opacity:.66}
+.vB .controls .moves button{background:oklch(0.34 0.016 250);border-color:var(--stageline);color:var(--stagetext)}
+.vB .controls .moves button.on{border-color:var(--stagetext);color:var(--stagetext)}
+.vB .controls .tag{border-color:var(--stageline)}
+.vB .timeline{position:absolute;z-index:3;left:12px;right:12px;bottom:12px;height:96px;border:1px solid var(--stageline);border-radius:2px;background:oklch(0.30 0.016 250);color:var(--stagetext)}
+.vB .tl-top{border-color:var(--stageline)}
+.vB .tl-top button{border-color:var(--stageline);color:var(--stagetext)}
+.vB .tl-block{background:oklch(0.36 0.016 250);border-color:var(--stageline);color:var(--stagetext)}
+.vB .tl-block.on{border-color:var(--stagetext);color:var(--stagetext)}
+.vB .tl-key{border-color:var(--stagetext)}
+.vB .tl-label,.vB .tl-grid{color:var(--stagetext)}
+
+/* variant C — blueprint: system scale visible */
+#app.vC{display:grid;grid-template-columns:340px minmax(0,1fr) 244px;grid-template-rows:36px minmax(0,1fr) 84px}
+.vC .top{grid-column:1/4}
+.vC .blue-left{grid-column:1;grid-row:2;border-right:1px solid var(--line);overflow:auto;padding:10px 12px}
+.vC .stage{grid-column:2;grid-row:2;margin:8px;background:oklch(0.94 0.006 250);border-color:var(--line)}
+.vC .stage .hud,.vC .stage .corner,.vC .stage .verdict .cause{color:var(--ink2);opacity:1}
+.vC .controls{grid-column:3;grid-row:2;border-left:1px solid var(--line);overflow:auto}
+.vC .timeline{grid-column:1/4;grid-row:3}
+.mod{display:flex;align-items:center;gap:6px;height:22px;font-size:11px}
+.mod .dot{width:6px;height:6px;border:1px solid var(--ink3);border-radius:50%}
+.mod .dep{margin-left:auto;color:var(--ink3);font-size:10px}
+.mod .size{font-size:10px;color:var(--ink3);width:22px;text-align:right}
+.inv{display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:center;height:22px;border-bottom:1px solid var(--line2);font-size:11px}
+.inv .id{color:var(--select)}
+.inv .tol{color:var(--ink3);font-size:10px;font-variant-numeric:tabular-nums}
+.hz{display:flex;gap:8px;align-items:center;height:20px;font-size:11px}
+.hz .dot{width:6px;height:6px;border-radius:50%;border:1px solid var(--ink3)}
+.hz.done .dot{background:var(--ink3)}
+.hz .nm{width:34px;color:var(--ink3)}
+.scope{font-family:var(--display);font-size:20px;line-height:1.2}
+.scope small{font-family:var(--font);font-size:10px;color:var(--ink3);letter-spacing:.1em;text-transform:uppercase}
+
+/* system overlay */
+.sysmask{position:absolute;z-index:6;inset:0;background:color-mix(in oklch,var(--stage) 96%,transparent);padding:24px 28px;overflow:auto;color:var(--stagetext)}
+.sysmask h2{font-family:var(--display);font-size:22px;font-weight:400;margin:0 0 2px}
+.sysmask .sub{color:var(--stagetext);opacity:.6;font-size:11px;margin-bottom:18px}
+.sys-grid{display:grid;grid-template-columns:1.1fr .9fr 1fr;gap:26px;max-width:1180px}
+.sys-col h4{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.6;font-weight:400;margin:0 0 10px}
+.sysmask .mod,.sysmask .inv,.sysmask .hz{color:var(--stagetext);border-color:var(--stageline)}
+.sysmask .mod .dot,.sysmask .hz .dot{border-color:var(--stagetext);opacity:.6}
+.sysmask .mod .dep,.sysmask .inv .tol,.sysmask .hz .nm{color:var(--stagetext);opacity:.6}
+.sysmask .inv .id{color:var(--contact)}
+.sysmask .scope{color:var(--stagetext)}
+.sysmask .scope small{color:var(--stagetext);opacity:.6}
+.sysmask .hair{border-color:var(--stageline)}
+.hidden{display:none!important}
+
+/* prototype bar — deliberately NOT part of the design */
+#proto{position:fixed;z-index:20;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#111318;color:#f4f6f8;border:1px solid #414650;border-radius:999px;padding:6px 12px;font:11px/1 var(--font);box-shadow:0 6px 24px oklch(0 0 0/.35)}
+#proto button{color:#f4f6f8;background:#262b34;border:1px solid #414650;border-radius:999px;padding:4px 9px}
+#proto .lab{min-width:168px;text-align:center}
+#proto .state{opacity:.62;font-size:10px;max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#proto .sys{background:#f4f6f8;color:#111318;border-color:#f4f6f8}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="proto">
+  <button data-p="prev" aria-label="Previous variant">‹</button>
+  <span class="lab" id="plab"></span>
+  <button data-p="next" aria-label="Next variant">›</button>
+  <button class="sys" data-p="sys">System map</button>
+  <span class="state" id="pstate"></span>
+</div>
+<script>
+window.addEventListener('error',e=>{const d=document.createElement('div');d.style.cssText='position:fixed;z-index:99;left:0;top:0;right:0;background:#b00;color:#fff;font:13px monospace;padding:12px;white-space:pre-wrap';d.textContent='ERR '+e.message+'\n'+e.filename+':'+e.lineno+':'+e.colno+'\n'+(e.error&&e.error.stack||'');document.body.appendChild(d)});
+/* ---------- prototype state ---------- */
+const LIMITS={
+  'wrist.L':[0,145],'wrist.R':[0,145],'elbow.L':[0,145],'elbow.R':[0,145],
+  'knee.L':[0,135],'knee.R':[0,135],'thigh.L':[-30,120],'thigh.R':[-30,120],
+  'v1':[-45,45],'v2':[-45,45],'v3':[-45,45],'v4':[-45,45],'v5':[-45,45],'neck':[-60,60]
+};
+const MOVES={
+  'Stand':     {tilt:0,root:[300,300],spine:[0,0,0,0,0],neck:0,armU:[170,170],armF:[174,174],thigh:[180,180],shin:[180,180],contact:'feet',dynamic:false,phase:'idle'},
+  'Handstand': {tilt:180,root:[300,180],spine:[2,-1,0,1,0],neck:0,armU:[2,-2],armF:[0,0],thigh:[180,180],shin:[180,180],contact:'hands',dynamic:false,phase:'hold'},
+  'Freeze':    {tilt:205,root:[292,196],spine:[6,-4,2,0,0],neck:8,armU:[-12,26],armF:[4,18],thigh:[186,172],shin:[176,188],contact:'hands',dynamic:false,phase:'hold'},
+  'Windmill':  {tilt:96,root:[300,272],spine:[10,-6,4,-3,2],neck:12,armU:[-48,52],armF:[-30,40],thigh:[150,206],shin:[168,192],contact:'mixed',dynamic:true,phase:'cycle'},
+  'Flare':     {tilt:112,root:[300,244],spine:[8,-5,3,-2,2],neck:10,armU:[-34,44],armF:[-18,30],thigh:[160,198],shin:[172,186],contact:'hands',dynamic:true,phase:'cycle'},
+  'Top rock':  {tilt:0,root:[300,306],spine:[0,2,-2,1,0],neck:-4,armU:[156,184],armF:[150,190],thigh:[170,190],shin:[188,172],contact:'feet',dynamic:false,phase:'cycle'},
+  'Footwork':  {tilt:0,root:[300,352],spine:[8,-4,2,0,0],neck:6,armU:[142,198],armF:[134,206],thigh:[150,210],shin:[214,146],contact:'feet',dynamic:false,phase:'cycle'}
+};
+const NAMES={A:'Instrument',B:'Studio wall',C:'Blueprint'};
+const VARIANTS=['A','B','C'];
+let variant=new URLSearchParams(location.search).get('variant')||'A';
+if(!VARIANTS.includes(variant))variant='A';
+const S={
+  move:'Handstand', mode:'Pose', selected:'wrist.L', contact:'hands',
+  dancers:1, friction:0.72, gravity:9.81, stiffness:0.6,
+  spine:[2,-1,0,1,0], neck:0, armU:[2,-2], armF:[0,0], thigh:[180,180], shin:[180,180],
+  tilt:180, root:[300,180], dynamic:false, phase:'hold',
+  playing:false, playhead:0.42, showSystem:new URLSearchParams(location.search).get('sys')==='1', cause:'ZMP inside hand polygon — margin 2.1 cm',
+  verdict:'holds', note:'', limits:[]
+};
+function loadMove(n){const m=MOVES[n];S.move=n;S.tilt=m.tilt;S.root=m.root.slice();S.spine=m.spine.slice();S.neck=m.neck;S.armU=m.armU.slice();S.armF=m.armF.slice();S.thigh=m.thigh.slice();S.shin=m.shin.slice();S.contact=m.contact;S.dynamic=m.dynamic;S.phase=m.phase;S.note='';S.limits=[];recompute()}
+function recompute(){
+  const k=skeleton(S);
+  const cs=S.contact==='hands'?[k.wrL,k.wrR]:S.contact==='feet'?[k.anL,k.anR]:S.contact==='mixed'?[k.wrL,k.wrR,k.anL,k.anR]:[];
+  if(!cs.length){S.verdict='slips';S.cause='flight — no active support';return}
+  const com={x:(k.sp[2].x*.46+k.head.x*.1+k.hpL.x*.11+k.hpR.x*.11+k.wrL.x*.05+k.wrR.x*.05+k.anL.x*.06+k.anR.x*.06),y:k.sp[2].y};
+  const xs=cs.map(p=>p.x),min=Math.min(...xs),max=Math.max(...xs),pad=14;
+  if(S.dynamic){S.verdict='holds';S.cause='path within 4.2° — contact order matches';return}
+  if(com.x<min-pad||com.x>max+pad){S.verdict='slips';S.cause='ZMP outside '+S.contact+' polygon';}
+  else{S.verdict='holds';S.cause=S.contact==='hands'?'ZMP inside hand polygon — margin 2.1 cm':'ZMP inside foot polygon — margin 3.4 cm';}
+}
+/* ---------- minimal forward kinematics (flat projection of the 3D rig) ---------- */
+function pt(x,y,len,deg){const r=deg*Math.PI/180;return{x:x+Math.sin(r)*len,y:y-Math.cos(r)*len}}
+function off(x,y,dx,dy,deg){const r=deg*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return{x:x+dx*c-dy*s,y:y+dx*s+dy*c}}
+function skeleton(s){
+  const t=s.tilt,sp=[{x:s.root[0],y:s.root[1]}];
+  for(let i=0;i<5;i++)sp.push(pt(sp[i].x,sp[i].y,26,t+s.spine[i]));
+  const neck=sp[5],head=pt(neck.x,neck.y,20,t+s.neck);
+  const shL=off(neck.x,neck.y,-20,0,t),shR=off(neck.x,neck.y,20,0,t);
+  const elL=pt(shL.x,shL.y,56,t+s.armU[0]),wrL=pt(elL.x,elL.y,52,t+s.armF[0]);
+  const elR=pt(shR.x,shR.y,56,t+s.armU[1]),wrR=pt(elR.x,elR.y,52,t+s.armF[1]);
+  const hpL=off(s.root[0],s.root[1],-11,0,t),hpR=off(s.root[0],s.root[1],11,0,t);
+  const knL=pt(hpL.x,hpL.y,62,t+s.thigh[0]),anL=pt(knL.x,knL.y,58,t+s.shin[0]);
+  const knR=pt(hpR.x,hpR.y,62,t+s.thigh[1]),anR=pt(knR.x,knR.y,58,t+s.shin[1]);
+  return{sp,neck,head,shL,shR,elL,elR,wrL,wrR,hpL,hpR,knL,knR,anL,anR};
+}
+const JOINTS={
+ 'v1':['sp[0]','sp[1]'],'v2':['sp[1]','sp[2]'],'v3':['sp[2]','sp[3]'],'v4':['sp[3]','sp[4]'],'v5':['sp[4]','sp[5]'],
+ 'neck':['sp[5]','head'],'elbow.L':['shL','elL'],'wrist.L':['elL','wrL'],'elbow.R':['shR','elR'],'wrist.R':['elR','wrR'],
+ 'thigh.L':['hpL','knL'],'knee.L':['knL','anL'],'thigh.R':['hpR','knR'],'knee.R':['knR','anR']
+};
+function jointPoint(k,id){const [a,b]=JOINTS[id];return get(k,b);}
+function parentPoint(k,id){const [a,b]=JOINTS[id];return get(k,a);}
+function get(k,path){return path.startsWith('sp[')?k.sp[+path[3]]:k[path]}
+const VALUES={
+ 'v1':()=>S.spine[0],'v2':()=>S.spine[1],'v3':()=>S.spine[2],'v4':()=>S.spine[3],'v5':()=>S.spine[4],'neck':()=>S.neck,
+ 'elbow.L':()=>S.armU[0],'wrist.L':()=>S.armF[0],'elbow.R':()=>S.armU[1],'wrist.R':()=>S.armF[1],
+ 'thigh.L':()=>S.thigh[0],'knee.L':()=>S.shin[0],'thigh.R':()=>S.thigh[1],'knee.R':()=>S.shin[1]
+};
+const SETTERS={
+ 'v1':v=>S.spine[0]=v,'v2':v=>S.spine[1]=v,'v3':v=>S.spine[2]=v,'v4':v=>S.spine[3]=v,'v5':v=>S.spine[4]=v,'neck':v=>S.neck=v,
+ 'elbow.L':v=>S.armU[0]=v,'wrist.L':v=>S.armF[0]=v,'elbow.R':v=>S.armU[1]=v,'wrist.R':v=>S.armF[1]=v,
+ 'thigh.L':v=>S.thigh[0]=v,'knee.L':v=>S.shin[0]=v,'thigh.R':v=>S.thigh[1]=v,'knee.R':v=>S.shin[1]=v
+};
+function angleFrom(p,q){return Math.atan2(q.x-p.x,-(q.y-p.y))*180/Math.PI}
+function setAngle(id,v){const [lo,hi]=LIMITS[id];let raw=v;let clamped=Math.max(lo,Math.min(hi,v));SETTERS[id](clamped);if(Math.abs(raw-clamped)>1){S.note=id+' '+Math.round(Math.abs(raw-clamped))+'° past limit — clamped';S.limits=[...new Set([...S.limits,id])];}else{S.note='';}recompute()}
+/* ---------- figure rendering ---------- */
+function figureSVG(s,opt){
+  opt=opt||{};const k=skeleton(s),sc=opt.scale||1,dx=opt.dx||0,dy=opt.dy||0,op=opt.opacity||1;
+  const tx=(p)=>`${(p.x*sc+dx).toFixed(1)},${(p.y*sc+dy).toFixed(1)}`;
+  const line=(a,b,w,c,o)=>`<line x1="${(a.x*sc+dx).toFixed(1)}" y1="${(a.y*sc+dy).toFixed(1)}" x2="${(b.x*sc+dx).toFixed(1)}" y2="${(b.y*sc+dy).toFixed(1)}" stroke="${c||'#c8d2db'}" stroke-width="${w||3}" stroke-linecap="round" opacity="${o==null?1:o}"/>`;
+  const dot=(p,r,c,o)=>`<circle cx="${(p.x*sc+dx).toFixed(1)}" cy="${(p.y*sc+dy).toFixed(1)}" r="${r}" fill="${c}" opacity="${o==null?1:o}"/>`;
+  const sel=(p,id)=>p.id===S.selected?`<circle cx="${(p.x*sc+dx).toFixed(1)}" cy="${(p.y*sc+dy).toFixed(1)}" r="10" fill="none" stroke="#4d7fd6" stroke-width="1.5"/><text x="${(p.x*sc+dx+13).toFixed(1)}" y="${(p.y*sc+dy-9).toFixed(1)}" fill="#9fc4ff" font-size="11" font-family="Avenir Next Condensed">${id} ${Math.round(VALUES[id]())}°</text>`:'';
+  const rings=[];
+  for(const id in JOINTS){const p=jointPoint(k,id);rings.push(`<g data-joint="${id}" style="cursor:grab">${dot(p,9,'transparent')}${sel(p,id)}</g>`)}
+  const bone='#b9c5d0', spineC='#e6edf3';
+  let g='';
+  for(let i=0;i<5;i++)g+=line(k.sp[i],k.sp[i+1],7-i*.55,spineC);
+  g+=line(k.sp[5],k.head,4,bone);
+  g+=line(k.shL,k.elL,7,bone)+line(k.elL,k.wrL,5,bone)+line(k.shR,k.elR,7,bone)+line(k.elR,k.wrR,5,bone);
+  g+=line(k.hpL,k.knL,8,bone)+line(k.knL,k.anL,6,bone)+line(k.hpR,k.knR,8,bone)+line(k.knR,k.anR,6,bone);
+  g+=`<circle cx="${(k.head.x*sc+dx).toFixed(1)}" cy="${(k.head.y*sc+dy).toFixed(1)}" r="15" fill="none" stroke="${bone}" stroke-width="2"/>`;
+  const contacts=s.contact==='hands'?[k.wrL,k.wrR]:s.contact==='feet'?[k.anL,k.anR]:s.contact==='mixed'?[k.wrL,k.wrR,k.anL,k.anR]:[];
+  let marks='';
+  for(const c of contacts)marks+=`<circle cx="${(c.x*sc+dx).toFixed(1)}" cy="${(c.y*sc+dy).toFixed(1)}" r="7" fill="none" stroke="#5fc2b0" stroke-width="1.5"/><circle cx="${(c.x*sc+dx).toFixed(1)}" cy="${(c.y*sc+dy).toFixed(1)}" r="2" fill="#5fc2b0"/>`;
+  const com={x:k.sp[2].x*.46+k.head.x*.1+k.hpL.x*.11+k.hpR.x*.11+k.wrL.x*.05+k.wrR.x*.05+k.anL.x*.06+k.anR.x*.06,y:k.sp[2].y};
+  const comM=`<circle cx="${(com.x*sc+dx).toFixed(1)}" cy="${(com.y*sc+dy).toFixed(1)}" r="5" fill="none" stroke="#e0a24a" stroke-width="1"/><path d="M${(com.x*sc+dx-8).toFixed(1)} ${(com.y*sc+dy).toFixed(1)}h16M${(com.x*sc+dx).toFixed(1)} ${(com.y*sc+dy-8).toFixed(1)}v16" stroke="#e0a24a" stroke-width="1"/>`;
+  let poly='';
+  if(contacts.length>1){const pts=contacts.map(c=>`${(c.x*sc+dx).toFixed(1)},${(c.y*sc+dy).toFixed(1)}`).join(' ');poly=`<polygon points="${pts}" fill="#5fc2b0" fill-opacity=".07" stroke="#5fc2b0" stroke-opacity=".45" stroke-width="1"/>`}
+  const grid=[];
+  for(let i=0;i<=10;i++){const x=i*60,y=440;grid.push(`<line x1="${x}" y1="${y}" x2="${300+(x-300)*2.6}" y2="510" stroke="${opt.blue?'#cfd8e0':'#46525d'}" stroke-width="1" opacity=".5"/>`)}
+  for(let j=0;j<4;j++){const yy=440+j*j*5;grid.push(`<line x1="0" y1="${yy}" x2="600" y2="${yy}" stroke="${opt.blue?'#cfd8e0':'#46525d'}" stroke-width="1" opacity=".5"/>`)}
+  return `<svg viewBox="0 0 600 520" preserveAspectRatio="xMidYMid meet" opacity="${op}">${grid.join('')}<line x1="0" y1="440" x2="600" y2="440" stroke="${opt.blue?'#9aa8b5':'#6a7884'}" stroke-width="1"/>${poly}<ellipse cx="300" cy="442" rx="62" ry="7" fill="${opt.blue?'#b8c4ce':'#111820'}" opacity=".35"/>${g}${marks}${comM}${rings.join('')}</svg>`;
+}
+function dancersSVG(s){let out='';const n=s.dancers;for(let i=0;i<n;i++){const spread=(i-(n-1)/2)*(n>1?155:0);out+=figureSVG(s,{dx:spread,scale:n>2?.62:n>1?.8:1,opacity:i===0?1:.5})}return out}
+/* ---------- shared fragments ---------- */
+function topbar(){return `<div class="top">
+  <span class="name">Breaking Designer</span>
+  <span class="lbl${variant==='B'?' lbl-on':''}">prototype</span>
+  <span class="modes">${['Pose','Simulate','Play','Scrub'].map(m=>`<button data-action="mode" data-v="${m}" class="${S.mode===m?'on':''}">${m}</button>`).join('')}</span>
+  <span class="grow"></span>
+  <span class="mini"><button data-action="undo">Undo</button><button data-action="redo">Redo</button><button data-action="sys">System map</button></span>
+</div>`}
+function hud(){return `<div class="hud"><span class="lbl lbl-on">${S.move}</span><span class="tag tag-sel">${S.mode}</span><span class="lbl lbl-on">support ${S.contact}</span></div>
+<div class="hud-right"><span class="lbl lbl-on">COM</span><span class="lbl lbl-on">friction ${S.friction.toFixed(2)}</span></div>`}
+function verdict(){const c=S.verdict==='holds'?'v-hold':S.verdict==='slips'?'v-slip':'v-inf';return `<div class="verdict ${c}"><b>${S.verdict}</b><span class="cause">${S.cause}</span></div>`}
+function inspector(){return `<div class="sect"><h3>Joint</h3><div class="row"><span>${S.selected}</span><span class="val tag tag-sel">${Math.round(VALUES[S.selected]())}°</span></div><div class="row"><span>limit</span><span class="val">${LIMITS[S.selected][0]}…${LIMITS[S.selected][1]}°</span></div><div class="row"><span>mass</span><span class="val">0.9 kg</span></div><div class="note">${S.note||'Drag a joint or vertebra. Arrow keys step 1°, shift 5°.'}</div></div>
+<div class="sect"><h3>Move</h3><div class="moves">${Object.keys(MOVES).map(n=>`<button data-action="move" data-v="${n}" class="${S.move===n?'on':''}">${n}</button>`).join('')}</div></div>
+<div class="sect"><h3>Physics</h3><div class="row"><span>Friction</span><span class="val">${S.friction.toFixed(2)}</span></div><input class="slider" type="range" min="0" max="1" step="0.01" value="${S.friction}" data-action="friction"><div class="row"><span>Gravity</span><span class="val">${S.gravity.toFixed(2)} m/s²</span></div><div class="row"><span>Motor</span><span class="val">${S.stiffness.toFixed(2)}</span></div><div class="row"><span>Momentum</span><span class="val">${S.dynamic?'3.8 rad/s':'—'}</span></div></div>
+<div class="sect"><h3>Stage</h3><div class="row"><span>Dancers</span><span class="val">${S.dancers}</span></div><div class="moves">${[1,2,4,8].map(n=>`<button data-action="dancers" data-v="${n}" class="${S.dancers===n?'on':''}">${n}</button>`).join('')}</div><div class="row"><span>Export</span><span class="kbd">JSON · routine</span></div></div>`}
+function timeline(){const blocks=[['Top rock',0,.12],['Footwork',.13,.27],['Handstand',.28,.42],['Freeze',.43,.53],['Windmill',.54,.7],['Flare',.71,.86]];
+let body=`<div class="tl-grid"></div><div class="tl-rule" style="top:50%"></div><div class="tl-label" style="top:4px">0</div>`;
+for(const [n,a,b] of blocks)body+=`<div class="tl-block ${S.move===n?'on':''}" data-action="move" data-v="${n}" style="left:${12+a*76}%;width:${(b-a)*76}%;top:14px">${n}</div>`;
+for(let i=0;i<=12;i++)body+=`<div class="tl-key ${i===5?'on':''}" data-action="key" style="left:${12+i*6.3}%;top:50%"></div>`;
+for(const a of [.29,.34,.39,.55,.62,.74,.82])body+=`<div class="tl-anchor" style="left:${12+a*76}%;top:38%"></div>`;
+body+=`<div class="tl-head" style="left:${12+S.playhead*76}%"></div>`;
+return `<div class="timeline"><div class="tl-top"><button data-action="play">${S.playing?'Pause':'Play'}</button><span class="lbl">Scrub</span><span class="val">${(S.playhead*100).toFixed(0)}%</span><span class="grow"></span><span class="tag ${S.verdict==='holds'?'tag-hold':'tag-slip'}">${S.verdict}</span><span class="lbl">${S.dancers} dancer${S.dancers>1?'s':''}</span></div><div class="tl-body">${body}</div></div>`}
+function systemHTML(){return `<div class="sysmask"><h2>System scope</h2><div class="sub">What is actually being built — one renderer, one validator, seven modules, eight invariants, six horizons</div>
+<div class="sys-grid">
+<div class="sys-col"><h4>Modules · dependency order</h4>
+${[['skeleton','—','L'],['posing','skeleton','L'],['physics','skeleton','XL'],['validator','skeleton · physics · timeline','M'],['timeline','posing · validator','M'],['stage','skeleton · timeline','L'],['choreography','stage · timeline','L']].map(([n,d,z])=>`<div class="mod"><span class="dot"></span><span>${n}</span><span class="dep">${d}</span><span class="size">${z}</span></div>`).join('')}
+<div class="hair" style="margin:14px 0"></div><h4>Build order</h4><div class="note">skeleton → posing + physics → validator → timeline → stage → choreography</div></div>
+<div class="sys-col"><h4>Invariants · with tolerances</h4>
+${[['V1','segment length','0.5%'],['V2','coupled spine','±2°'],['V3','stability','ZMP / path'],['V4','contacts','cone · 2 mm'],['V5','determinism','same build'],['V6','authorship','immutable'],['V7','self-contact','2 mm'],['V8','inter-dancer','scoped']].map(([a,b,c])=>`<div class="inv"><span class="id">${a}</span><span>${b}</span><span class="tol">${c}</span></div>`).join('')}</div>
+<div class="sys-col"><h4>Horizons</h4>
+${[['H0','verify + mock'],['H1','one valid pose'],['H2','honest physics'],['H3','momentum'],['H4','routine'],['H5','choreography']].map(([a,b],i)=>`<div class="hz ${i===0?'done':''}"><span class="dot"></span><span class="nm">${a}</span><span>${b}</span></div>`).join('')}
+<div class="hair" style="margin:14px 0"></div><div class="scope">7 modules · 8 invariants · 6 horizons<small>0 production files yet</small></div>
+<div class="note" style="margin-top:12px">Physics is validation-only. Keyframes drive the render. Cross-bit-exactness needs a fixed-point core — out of scope.</div></div>
+</div></div>`}
+/* ---------- variant renderers ---------- */
+function render(){
+  const app=document.getElementById('app');app.className='v'+variant;
+  const diagram=dancersSVG(S);
+  const stage=h=>{const foot=h?`<div class="corner">3D rig · flat projection in mock</div>`:'';return `<div class="stage">${h?hud():''}${diagram}${verdict()}${foot}</div>`};
+  let html='';
+  if(variant==='A'){
+    html=topbar()+stage(true)+`<div class="controls">${inspector()}</div>`+timeline();
+  }else if(variant==='B'){
+    html=stage(false)+topbar()
+      +`<div class="rail">${Object.keys(MOVES).map(n=>`<button data-action="move" data-v="${n}" class="${S.move===n?'on':''}">${n}</button>`).join('')}</div>`
+      +`<div class="controls">${inspector()}</div>`+timeline();
+  }else{
+    html=topbar()
+      +`<div class="blue-left"><h4 style="font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3);font-weight:400;margin:0 0 8px">System map · scope</h4>
+      ${[['skeleton','—','L'],['posing','skeleton','L'],['physics','skeleton','XL'],['validator','skeleton · physics','M'],['timeline','posing · validator','M'],['stage','skeleton · timeline','L'],['choreography','stage · timeline','L']].map(([n,d,z])=>`<div class="mod"><span class="dot"></span><span>${n}</span><span class="dep">${d}</span><span class="size">${z}</span></div>`).join('')}
+      <div class="hair" style="margin:10px 0"></div>
+      ${[['V1','segment','0.5%'],['V2','coupled spine','±2°'],['V3','stability','ZMP'],['V4','contacts','2 mm'],['V5','determinism','build'],['V6','authorship','fix'],['V7','self-contact','2 mm'],['V8','inter-dancer','later']].map(([a,b,c])=>`<div class="inv"><span class="id">${a}</span><span>${b}</span><span class="tol">${c}</span></div>`).join('')}
+      <div class="hair" style="margin:10px 0"></div><div class="scope">7 · 8 · 6<small>modules · invariants · horizons</small></div></div>`
+      +stage(true)
+      +`<div class="controls">${inspector()}</div>`+timeline();
+  }
+  if(S.showSystem)html+=systemHTML();
+  app.innerHTML=html;
+  document.getElementById('plab').textContent=variant+' ('+NAMES[variant]+')';
+  document.getElementById('pstate').textContent=`move=${S.move} · mode=${S.mode} · contact=${S.contact} · verdict=${S.verdict} · dancers=${S.dancers}`;
+}
+function setVariant(v){variant=v;const u=new URL(location.href);u.searchParams.set('variant',v);history.replaceState(null,'',u);render()}
+/* ---------- interaction ---------- */
+const app=document.getElementById('app');
+app.addEventListener('click',e=>{
+  const b=e.target.closest('[data-action]');if(!b)return;
+  const a=b.dataset.action,v=b.dataset.v;
+  if(a==='mode'){S.mode=v;S.playing=v==='Play'}
+  else if(a==='move')loadMove(v)
+  else if(a==='dancers')S.dancers=+v
+  else if(a==='play')S.playing=!S.playing
+  else if(a==='undo'||a==='redo'){S.note=a+' — not wired in mock'}
+  else if(a==='key'){S.note='keyframe selected'}
+  else if(a==='sys'){S.showSystem=!S.showSystem}
+  render();
+});
+document.getElementById('proto').addEventListener('click',e=>{
+  const b=e.target.closest('[data-p]');if(!b)return;
+  if(b.dataset.p==='sys'){S.showSystem=!S.showSystem;render();return}
+  const i=VARIANTS.indexOf(variant);setVariant(VARIANTS[b.dataset.p==='next'?(i+1)%3:(i+2)%3]);
+});
+app.addEventListener('input',e=>{if(e.target.dataset.action==='friction'){S.friction=+e.target.value;render()}});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const i=VARIANTS.indexOf(variant);setVariant(VARIANTS[e.key==='ArrowRight'?(i+1)%3:(i+2)%3]);return}
+  if(e.key===' '){S.playing=!S.playing;render();return}
+  if(e.key.startsWith('Arrow')){const d=e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0;if(d){setAngle(S.selected,VALUES[S.selected]()+d*(e.shiftKey?5:1));render()}}
+});
+let drag=null;
+app.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('[data-joint]');if(!g)return;
+  drag=g.dataset.joint;S.selected=drag;g.setPointerCapture(e.pointerId);render();e.preventDefault();
+});
+app.addEventListener('pointermove',e=>{
+  if(!drag)return;const svg=app.querySelector('.stage svg');if(!svg)return;
+  const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*600,y=(e.clientY-r.top)/r.height*520;
+  const k=skeleton(S),p=parentPoint(k,drag);setAngle(drag,angleFrom(p,{x,y})-S.tilt);render();
+});
+app.addEventListener('pointerup',()=>{drag=null});
+/* playhead */
+function tick(){if(S.playing){S.playhead=(S.playhead+.003)%1;const h=app.querySelector('.tl-head');if(h)h.style.left=(12+S.playhead*76)+'%';const p=app.querySelector('.tl-top .val');if(p)p.textContent=(S.playhead*100).toFixed(0)+'%'}requestAnimationFrame(tick)}
+loadMove('Handstand');render();requestAnimationFrame(tick);
+</script>
+</body>
+</html>

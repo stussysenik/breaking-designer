@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breaking Designer — Progression</title>
+<!-- LIVING GALLERY. One dated HTML per step of the idea, kept in docs/mocks/.
+     Every card opens the real throwaway mock; nothing here is production.
+     Delete the individual mock folders to undo, this page then just shows gaps. -->
+<style>
+:root{
+  --paper:oklch(0.975 0.005 250);
+  --paper2:oklch(0.951 0.006 250);
+  --paper3:oklch(0.925 0.008 250);
+  --ink:oklch(0.27 0.018 250);
+  --ink2:oklch(0.45 0.014 250);
+  --ink3:oklch(0.60 0.012 250);
+  --line:oklch(0.865 0.008 250);
+  --line2:oklch(0.928 0.006 250);
+  --stage:oklch(0.285 0.016 250);
+  --select:oklch(0.50 0.135 250);
+  --hold:oklch(0.56 0.105 152);
+  --slip:oklch(0.60 0.145 52);
+  --font:"Avenir Next Condensed","Avenir Next",sans-serif;
+  --display:"Optima","Palatino",serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* masthead */
+.mast{height:46px;display:flex;align-items:center;gap:14px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:20}
+.mast .mark{font-family:var(--display);font-size:17px;letter-spacing:.01em}
+.mast .sep{width:1px;height:18px;background:var(--line)}
+.mast .meta{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3)}
+.mast .grow{flex:1}
+.mast .status{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--slip);border:1px solid color-mix(in oklch,var(--slip) 40%,var(--line));border-radius:2px;padding:3px 8px}
+
+.wrap{max-width:1080px;margin:0 auto;padding:0 40px 120px}
+
+/* opening */
+.open{padding:56px 0 40px;border-bottom:1px solid var(--line)}
+.open .kicker{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--select);margin-bottom:18px}
+.lede{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.32;max-width:30ch;margin:0 0 16px;letter-spacing:.005em}
+.lede em{font-style:italic;color:var(--ink2)}
+.deck{font-size:13px;line-height:1.6;color:var(--ink2);max-width:62ch;margin:0}
+.counts{display:flex;flex-wrap:wrap;gap:0 26px;padding:22px 0 0;margin-top:24px;border-top:1px solid var(--line);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.counts b{font-family:var(--display);font-size:22px;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:400;font-variant-numeric:tabular-nums;margin-right:6px}
+
+/* timeline spine */
+.tl{position:relative;padding:8px 0 0 0}
+.tl::before{content:"";position:absolute;left:19px;top:24px;bottom:60px;width:2px;
+  background:linear-gradient(180deg,var(--line2),color-mix(in oklch,var(--select) 45%,var(--line2)) 45%,color-mix(in oklch,var(--hold) 55%,var(--line2)));}
+.node{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:20px;padding:34px 0}
+.node .dot{position:relative;z-index:2;width:40px;height:40px;border-radius:50%;background:var(--paper);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.node.feature .dot{border-color:var(--hold);color:var(--hold);background:color-mix(in oklch,var(--hold) 8%,var(--paper))}
+.node.research .dot{border-color:var(--select);color:var(--select)}
+
+.card{border:1px solid var(--line);border-radius:3px;background:var(--paper);overflow:hidden}
+.node.feature .card{border-color:color-mix(in oklch,var(--hold) 45%,var(--line))}
+.card .head{display:flex;align-items:baseline;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line2)}
+.card .head .date{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.card .head h2{font-family:var(--display);font-weight:400;font-size:20px;margin:0;letter-spacing:.01em}
+.pill{margin-left:auto;font-size:9px;letter-spacing:.1em;text-transform:uppercase;border-radius:2px;padding:3px 7px;white-space:nowrap;border:1px solid}
+.pill.ok{color:var(--hold);border-color:color-mix(in oklch,var(--hold) 45%,var(--line))}
+.pill.rd{color:var(--select);border-color:color-mix(in oklch,var(--select) 45%,var(--line))}
+.pill.gate{color:var(--slip);border-color:color-mix(in oklch,var(--slip) 45%,var(--line))}
+.body{padding:14px 16px 16px}
+.q{font-family:var(--display);font-style:italic;font-size:14px;color:var(--ink2);margin:0 0 10px}
+.ans{font-size:12px;line-height:1.6;color:var(--ink);margin:0 0 4px;max-width:78ch}
+.ans b{font-weight:600}
+.small{font-size:11px;color:var(--ink2);line-height:1.55;max-width:78ch;margin:6px 0 0}
+
+/* thumbnails */
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.thumbs.two{grid-template-columns:repeat(2,1fr);max-width:520px}
+.thumb{display:block;padding:0;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--paper2);text-decoration:none;transition:border-color .15s,transform .15s}
+.thumb:hover{border-color:var(--select);transform:translateY(-2px)}
+.thumb img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:center;display:block;background:var(--stage)}
+.thumb .cap{display:flex;align-items:baseline;gap:6px;padding:6px 8px}
+.thumb .cap b{font-size:10px;font-weight:600;color:var(--ink)}
+.thumb .cap span{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-left:auto}
+
+/* featured split */
+.feature-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0;border-top:1px solid var(--line2)}
+.feature-grid .shot{background:var(--stage);aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.feature-grid .shot img{width:100%;height:100%;object-fit:contain;display:block}
+.feature-grid .side{padding:14px 16px;border-left:1px solid var(--line2)}
+.feature-grid .side .lab{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);margin-bottom:8px}
+.feature-grid .side .big{font-family:var(--display);font-size:16px;line-height:1.3;margin:0 0 12px}
+.kv{list-style:none;margin:0;padding:0}
+.kv li{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line2);font-size:11px}
+.kv li:last-child{border-bottom:0}
+.kv li b{font-variant-numeric:tabular-nums;color:var(--select);font-weight:600;width:52px;flex:none}
+.kv li span{color:var(--ink2)}
+
+/* links */
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}
+a.link{color:var(--select);text-decoration:none;border:1px solid color-mix(in oklch,var(--select) 40%,var(--line));border-radius:2px;padding:4px 9px;font-size:10px;letter-spacing:.03em;transition:background .15s}
+a.link:hover{background:color-mix(in oklch,var(--select) 7%,var(--paper))}
+a.link.file{border-color:var(--line);color:var(--ink2)}
+a.link.file:hover{background:var(--paper2)}
+
+/* gate band */
+.gate-band{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-top:8px}
+.gate-band > div{padding:18px 20px}
+.gate-band > div + div{border-left:1px solid var(--line);background:var(--paper2)}
+.gate-band .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
+.gate-band ul{list-style:none;margin:0;padding:0}
+.gate-band li{display:grid;grid-template-columns:12px 1fr;gap:8px;padding:4px 0;font-size:12px;line-height:1.5}
+.gate-band li::before{content:"—";color:var(--ink3)}
+.fork{padding:14px 18px;border:1px solid var(--line);border-top:0;border-radius:0 0 3px 3px;font-size:12px;line-height:1.55;background:var(--paper)}
+.fork b{font-weight:600}
+
+.foot{padding:26px 0 0;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);line-height:1.8}
+
+@media(max-width:760px){
+  .wrap{padding:0 18px 90px}
+  .lede{font-size:25px}
+  .node{grid-template-columns:32px minmax(0,1fr);gap:12px}
+  .node .dot,.tl::before{left:0}
+  .tl::before{left:15px}
+  .node .dot{width:32px;height:32px}
+  .thumbs{grid-template-columns:repeat(2,1fr)}
+  .feature-grid{grid-template-columns:1fr}
+  .feature-grid .side{border-left:0;border-top:1px solid var(--line2)}
+  .gate-band{grid-template-columns:1fr}
+  .gate-band > div + div{border-left:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+
+<div class="mast">
+  <span class="mark">Breaking Designer</span>
+  <span class="sep"></span>
+  <span class="meta">Progression — living gallery</span>
+  <span class="grow"></span>
+  <span class="status">Throwaway · not production</span>
+</div>
+
+<div class="wrap">
+
+  <div class="open">
+    <div class="kicker">Docs / mocks / 2026-11-20</div>
+    <h1 class="lede">One idea, <em>seen growing.</em> Every step below is a real HTML you can open.</h1>
+    <p class="deck">Each card is a throwaway mock kept in <code>docs/mocks/</code>, captured from a real browser. Open any card to watch or drive the actual thing. Nothing here is production code — the point is to see the shape of the idea change, one honest step at a time.</p>
+    <div class="counts">
+      <span><b>3</b> stages</span>
+      <span><b>1</b> research pass</span>
+      <span><b>6</b> moves</span>
+      <span><b>4</b> bodies</span>
+      <span><b>0</b> production files</span>
+    </div>
+  </div>
+
+  <div class="tl">
+
+    <!-- STAGE 01 -->
+    <div class="node">
+      <div class="dot">01</div>
+      <div class="card">
+        <div class="head">
+          <span class="date">2026-11-20</span>
+          <h2>Static workbench</h2>
+          <span class="pill ok">Captured · verified</span>
+        </div>
+        <div class="body">
+          <p class="q">Question — what is this thing, and which chrome direction fits?</p>
+          <p class="ans">The first skimmable picture: <b>three interface directions (A / B / C)</b> plus a system-flow overlay. A still, but it fixed the vocabulary — stage, move rail, inspector, timeline — that every later step kept.</p>
+          <div class="thumbs">
+            <a class="thumb" href="2026-11-20-dance-workbench/mock.html"><img src="2026-11-20-dance-workbench/shot-A.png" alt="Variant A"><span class="cap"><b>A</b><span>light</span></span></a>
+            <a class="thumb" href="2026-11-20-dance-workbench/mock.html"><img src="2026-11-20-dance-workbench/shot-B.png" alt="Variant B"><span class="cap"><b>B</b><span>dark</span></span></a>
+            <a class="thumb" href="2026-11-20-dance-workbench/mock.html"><img src="2026-11-20-dance-workbench/shot-C.png" alt="Variant C"><span class="cap"><b>C</b><span>minimal</span></span></a>
+            <a class="thumb" href="2026-11-20-dance-workbench/mock.html"><img src="2026-11-20-dance-workbench/shot-system.png" alt="System overlay"><span class="cap"><b>System</b><span>flow</span></span></a>
+          </div>
+          <div class="links">
+            <a class="link" href="2026-11-20-dance-workbench/mock.html">Open mock ↗</a>
+            <a class="link file" href="2026-11-20-dance-workbench/design.md">design.md</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STAGE 02 -->
+    <div class="node">
+      <div class="dot">02</div>
+      <div class="card">
+        <div class="head">
+          <span class="date">2026-11-20</span>
+          <h2>Live rig workbench</h2>
+          <span class="pill ok">Driven · verified</span>
+        </div>
+        <div class="body">
+          <p class="q">Question — can a segmented figure be posed by hand, and do upside-down positions read at a glance?</p>
+          <p class="ans">The still became operable: <b>drag joints, 2-bone IK, coupled spine, orbit</b>, six move fixtures, support state and a coarse stability readout. Driven in real Chrome — dragging a hand moved the arm and flipped stability from holds to slips. Verdict: <b>YES</b>.</p>
+          <p class="small">Honest limit kept in the chrome: a skeleton with length constraints, not a physics solver; stability is a distance check, not Rapier.</p>
+          <div class="thumbs">
+            <a class="thumb" href="2026-11-20-dance-workbench-live/mock.html"><img src="2026-11-20-dance-workbench-live/shot.png" alt="Stand pose"><span class="cap"><b>Stand</b><span>base</span></span></a>
+            <a class="thumb" href="2026-11-20-dance-workbench-live/mock.html"><img src="2026-11-20-dance-workbench-live/shot-drag.png" alt="Dragging a joint"><span class="cap"><b>Drag</b><span>IK</span></span></a>
+            <a class="thumb" href="2026-11-20-dance-workbench-live/mock.html"><img src="2026-11-20-dance-workbench-live/shot-A.png" alt="Variant A"><span class="cap"><b>A</b><span>workbench</span></span></a>
+            <a class="thumb" href="2026-11-20-dance-workbench-live/mock.html"><img src="2026-11-20-dance-workbench-live/shot-B.png" alt="Variant B"><span class="cap"><b>B</b><span>studio</span></span></a>
+          </div>
+          <div class="links">
+            <a class="link" href="2026-11-20-dance-workbench-live/mock.html">Open mock ↗</a>
+            <a class="link file" href="2026-11-20-dance-workbench-live/design.md">design.md</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESEARCH -->
+    <div class="node research">
+      <div class="dot">R</div>
+      <div class="card">
+        <div class="head">
+          <span class="date">2026-11-20</span>
+          <h2>Research pass</h2>
+          <span class="pill rd">Cited · honest gaps</span>
+        </div>
+        <div class="body">
+          <p class="q">Question — where does real motion come from, how is weight animated, and what do bodies and music actually allow?</p>
+          <p class="ans">Three cited notes. <b>Motion sources</b> (CMU breakdance, Rokoko, Mixamo licences); <b>animation craft</b> (IK contact lifecycle, spline spine, overlap, end-effector fidelity); <b>biomechanics, styles &amp; music</b> (joint ranges, injury data, breaking taxonomy, WebAudio timing). Unverified leads are labelled, not invented.</p>
+          <div class="links">
+            <a class="link file" href="../research/2026-11-20-motion-data-sources.md">motion-data-sources.md</a>
+            <a class="link file" href="../research/2026-11-20-animation-craft.md">animation-craft.md</a>
+            <a class="link file" href="../research/2026-11-20-biomech-styles-music.md">biomech-styles-music.md</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STAGE 03 — FEATURED -->
+    <div class="node feature">
+      <div class="dot">03</div>
+      <div class="card">
+        <div class="head">
+          <span class="date">2026-11-20 · latest</span>
+          <h2>Motion review</h2>
+          <span class="pill gate">Yes, with limits</span>
+        </div>
+        <div class="feature-grid">
+          <div class="shot"><img src="2026-11-20-motion-review/shot.png" alt="Handstand freeze — motion review"></div>
+          <div class="side">
+            <div class="lab">The question this step answers</div>
+            <p class="big">Does it move like a body — with timing and music you can actually watch?</p>
+            <ul class="kv">
+              <li><b>06</b><span>moves · handstand, windmill, flare, footwork, top rock, bridge</span></li>
+              <li><b>04</b><span>bodies · learner, compact, long, flexible</span></li>
+              <li><b>03</b><span>ranges · natural through extreme</span></li>
+              <li><b>8 ct</b><span>beat grid + synthesized kick / snare / hat / bass</span></li>
+              <li><b>00</b><span>console errors after the fixes in design.md</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="body">
+          <p class="ans">A watch surface, not an editor. <b>Six moves play across four bodies and three ranges</b>, with joint-limit clamping, a head trail, support-state rings and an 8-count clock locked to one BPM. Four bugs were found by browser capture and fixed — the figure was upright when it should invert, hands floated off the floor, and the timeline went negative.</p>
+          <p class="small"><b>Honest limit, shown in the chrome:</b> procedural motion, <b>not mocap</b>. No physics stability, no external music detection. A real clip needs BVH embedded and parsed in-page — the licensed sources are in the research note.</p>
+          <div class="thumbs two">
+            <a class="thumb" href="2026-11-20-motion-review/mock.html"><img src="2026-11-20-motion-review/shot-flexible.png" alt="Back bridge, flexible extreme"><span class="cap"><b>Flexible · extreme</b><span>bridge</span></span></a>
+            <a class="thumb" href="2026-11-20-motion-review/mock.html"><img src="2026-11-20-motion-review/shot-playing.png" alt="Mid-phrase during play"><span class="cap"><b>Mid-phrase</b><span>playing</span></span></a>
+          </div>
+          <div class="links">
+            <a class="link" href="2026-11-20-motion-review/mock.html">Watch mock ↗</a>
+            <a class="link file" href="2026-11-20-motion-review/design.md">design.md — verdict &amp; bug evidence</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- gate -->
+  <div class="gate-band">
+    <div>
+      <div class="k">Proven · browser-driven</div>
+      <ul>
+        <li>Every mock opened in real Chrome with software WebGL</li>
+        <li>Captures are from the real surface, not drawn</li>
+        <li>Interactions driven and verified, zero console errors</li>
+      </ul>
+    </div>
+    <div>
+      <div class="k">Gated · waiting on owner</div>
+      <ul>
+        <li>Production code opens only on yes against these shots</li>
+        <li>Task ledger and spec stay closed until then</li>
+        <li>Real mocap clip still needs a licensed source</li>
+      </ul>
+    </div>
+  </div>
+  <div class="fork"><b>Next fork —</b> the recommended move is to review stage 03's captures and give a yes or a change; the alternative is to keep adding throwaway steps here first. This page grows either way — add the next dated folder and a card.</div>
+
+  <div class="foot">
+    Breaking Designer · progression<br>
+    All surfaces procedural · not mocap · not production · dated 2026-11-20
+  </div>
+
+</div>
+
+</body>
+</html>

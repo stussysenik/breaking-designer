@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breaking Designer — Contact Lab</title>
+<!-- THROWAWAY REVIEW SURFACE — NOT PRODUCTION. Procedural motion, NOT mocap.
+     Next iteration after motion-review: watch the SAME move on FOUR bodies at once,
+     with planted limbs pinned through plant -> hold -> release and a drift readout.
+     Grounding: docs/research/ (end-effector fidelity, contact lifecycle, 8-count clock).
+     Delete this folder to undo. -->
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<style>
+:root{
+  --paper:oklch(.975 .005 250);--paper2:oklch(.951 .006 250);--paper3:oklch(.925 .008 250);
+  --ink:oklch(.27 .018 250);--ink2:oklch(.45 .014 250);--ink3:oklch(.60 .012 250);
+  --line:oklch(.865 .008 250);--line2:oklch(.928 .006 250);
+  --stage:oklch(.27 .016 250);--stagetext:oklch(.87 .01 250);
+  --select:oklch(.50 .135 250);--hold:oklch(.56 .105 152);--slip:oklch(.60 .145 52);
+  --font:"Avenir Next Condensed","Avenir Next",sans-serif;--display:"Optima","Palatino",serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.mast{height:44px;display:flex;align-items:center;gap:12px;padding:0 18px;border-bottom:1px solid var(--line)}
+.mast .mark{font-family:var(--display);font-size:16px}
+.mast .sep{width:1px;height:17px;background:var(--line)}
+.mast .meta{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink3)}
+.mast .grow{flex:1}
+.mast .status{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--slip);border:1px solid color-mix(in oklch,var(--slip) 40%,var(--line));border-radius:2px;padding:3px 7px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px 70px}
+.open{padding:24px 0 16px;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+.open h1{font-family:var(--display);font-weight:400;font-size:23px;margin:0}
+.open .sub{font-size:11px;color:var(--ink2);max-width:64ch}
+.open .sub b{color:var(--ink);font-weight:600}
+
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:3px;background:var(--paper2)}
+.controls label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3)}
+select,input[type=range]{font-family:var(--font);font-size:12px;color:var(--ink)}
+select{border:1px solid var(--line);background:var(--paper);border-radius:2px;padding:4px 6px}
+input[type=range]{width:108px;accent-color:var(--select)}
+button{font-family:var(--font);font-size:11px;letter-spacing:.04em;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:2px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--select)}
+button.on{background:var(--select);color:#fff;border-color:var(--select)}
+.controls .sp{flex:1}
+.val{font-variant-numeric:tabular-nums;font-size:11px;color:var(--ink2);min-width:34px}
+
+.stage{position:relative;margin-top:12px;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--stage)}
+#cv{display:block;width:100%;height:466px}
+.stage .names{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);pointer-events:none}
+.stage .names div{text-align:center;padding:7px 0;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--stagetext);background:linear-gradient(0deg,oklch(.27 .016 250 / .78),transparent)}
+.stage .names b{font-weight:600}
+.stage .names span{color:oklch(.72 .02 250);margin-left:5px}
+.stage .badge{position:absolute;top:10px;left:12px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:oklch(.78 .02 250);border:1px solid oklch(.5 .02 250);border-radius:2px;padding:3px 7px;pointer-events:none}
+.stage .pinlegend{position:absolute;top:10px;right:12px;font-size:9px;letter-spacing:.06em;color:oklch(.78 .02 250);text-align:right;line-height:1.6;pointer-events:none}
+.stage .pinlegend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+
+/* transport */
+.transport{display:flex;align-items:center;gap:12px;padding:10px 0 6px}
+#track{position:relative;flex:1;height:18px;border-bottom:1px solid var(--line)}
+#beats{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - 1px),var(--line2) calc(12.5% - 1px),var(--line2) 12.5%)}
+#playhead{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--select);left:0}
+#playhead::after{content:"";position:absolute;top:-4px;left:-3px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--select)}
+.ticks{display:flex;justify-content:space-between;font-size:9px;color:var(--ink3);letter-spacing:.1em;margin:-2px 0 0}
+
+/* per-body readouts */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.rcard{border:1px solid var(--line);border-radius:3px;background:var(--paper);padding:10px 11px}
+.rcard .top{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.rcard .top b{font-family:var(--display);font-size:14px;font-weight:400}
+.rcard .top .prop{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-left:auto}
+.metric{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;color:var(--ink2);padding:3px 0;border-top:1px solid var(--line2)}
+.metric b{font-variant-numeric:tabular-nums;font-size:11px;color:var(--ink);font-weight:600}
+.metric b.good{color:var(--hold)}
+.metric b.warn{color:var(--slip)}
+.lane{margin-top:8px}
+.lane .lab{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
+.cells{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.cell{height:16px;border:1px solid var(--line2);border-radius:2px;background:var(--paper2);position:relative;overflow:hidden}
+.cell.hold{background:color-mix(in oklch,var(--hold) 26%,var(--paper))}
+.cell.plant{background:var(--hold)}
+.cell i{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--select);top:2px;left:2px}
+.cell i.r{left:8px}
+
+/* gate */
+.gate{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-top:16px}
+.gate>div{padding:14px 16px}
+.gate>div+div{border-left:1px solid var(--line);background:var(--paper2)}
+.gate .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);margin-bottom:8px}
+.gate p{margin:0;font-size:11px;line-height:1.55;color:var(--ink2)}
+.gate b{color:var(--ink);font-weight:600}
+.foot{padding-top:18px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+@media(max-width:900px){.grid4{grid-template-columns:repeat(2,1fr)}#cv{height:400px}}
+</style>
+</head>
+<body>
+<div class="mast">
+  <span class="mark">Breaking Designer</span><span class="sep"></span>
+  <span class="meta">Contact Lab — next iteration</span><span class="grow"></span>
+  <span class="status">Procedural · not mocap</span>
+</div>
+
+<div class="wrap">
+  <div class="open">
+    <h1>Contact Lab</h1>
+    <div class="sub">The same move on <b>four bodies at once</b>. Planted limbs stay pinned through <b>plant → hold → release</b>; the drift number reports how far a planted hand actually slid after correction.</div>
+  </div>
+
+  <div class="controls">
+    <label for="move">Move</label>
+    <select id="move"></select>
+    <label for="range">Range</label>
+    <select id="range"><option>Natural</option><option>Extended</option><option>Extreme</option></select>
+    <label for="bpm">BPM</label>
+    <input id="bpm" type="range" min="70" max="140" step="1" value="92">
+    <span class="val" id="bpmv">92</span>
+    <span class="sp"></span>
+    <button id="play">▶ Play</button>
+    <button id="music" class="on">Music on</button>
+    <label for="scrub">Seek</label>
+    <input id="scrub" type="range" min="0" max="8" step="0.01" value="0">
+  </div>
+
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="badge">4 bodies · one clock · contact-locked</div>
+    <div class="pinlegend"><i style="background:oklch(.56 .105 152)"></i>planted · pinned<br><i style="background:oklch(.50 .135 250)"></i>contact target</div>
+    <div class="names" id="names"></div>
+  </div>
+
+  <div class="transport">
+    <button id="step">◀ 1 beat</button>
+    <div id="track"><div id="beats"></div><div id="playhead"></div></div>
+    <div class="ticks"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+  </div>
+
+  <div class="grid4" id="cards"></div>
+
+  <div class="gate">
+    <div><div class="k">Progression over motion-review</div><p><b>Four bodies at one glance</b> replaces single-body switching. <b>Contact pinning</b> replaces keyed supports — a planted hand keeps its world target while the body moves. <b>Drift in cm</b> is measured, not asserted.</p></div>
+    <div><div class="k">Honest limits</div><p>Procedural IK-style root correction, <b>not a physics solver</b>. Pins are held in X/Z; Y is not solved. Music is a synthesized click clock, not detected audio. No mocap plays here — a real clip needs embedded BVH.</p></div>
+  </div>
+  <div class="foot">Breaking Designer · contact lab · 2026-11-20 · throwaway · not production</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------- rig definition (reused, verified from motion-review) ---------- */
+const BONES=[
+  ['root',null,[0,0,0]],
+  ['sp1','root',[0,.12,0]],['sp2','sp1',[0,.14,0]],['sp3','sp2',[0,.16,0]],
+  ['neck','sp3',[0,.10,0]],['head','neck',[0,.16,0]],
+  ['clavL','sp3',[.14,.02,0]],['shL','clavL',[.06,0,0]],['elL','shL',[0,-.28,0]],
+  ['wrL','elL',[0,-.26,0]],['hdL','wrL',[0,-.09,0]],
+  ['clavR','sp3',[-.14,.02,0]],['shR','clavR',[-.06,0,0]],['elR','shR',[0,-.28,0]],
+  ['wrR','elR',[0,-.26,0]],['hdR','wrR',[0,-.09,0]],
+  ['hipL','root',[.09,-.04,0]],['knL','hipL',[0,-.42,0]],['anL','knL',[0,-.40,0]],['ftL','anL',[0,-.06,.12]],
+  ['hipR','root',[-.09,-.04,0]],['knR','hipR',[0,-.42,0]],['anR','knR',[0,-.40,0]],['ftR','anR',[0,-.06,.12]]
+];
+const ORDER=BONES.map(b=>b[0]);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z), D2R=Math.PI/180;
+const qEuler=a=>new THREE.Quaternion().setFromEuler(new THREE.Euler(a[0]*D2R,a[1]*D2R,a[2]*D2R,'XYZ'));
+
+const BODIES={
+  'Learner':{scale:.92,flex:.72,mass:.85,prop:'developing'},
+  'Compact':{scale:.96,flex:1.0,mass:1.12,prop:'power build'},
+  'Long':{scale:1.10,flex:.92,mass:.9,prop:'long leverage'},
+  'Flexible':{scale:1.0,flex:1.4,mass:.82,prop:'contortion'}
+};
+const RANGES={'Natural':1.0,'Extended':1.2,'Extreme':1.5};
+const LIMIT={sp:60,neck:55,head:50,clav:40,sh:170,el:145,wr:85,hip:130,kn:140,an:55,ft:45};
+function typeOf(n){
+  if(n.startsWith('sp'))return'sp';if(n==='neck')return'neck';if(n==='head')return'head';
+  if(n.startsWith('clav'))return'clav';if(n.startsWith('sh'))return'sh';if(n.startsWith('el'))return'el';
+  if(n.startsWith('wr')||n.startsWith('hd'))return'wr';if(n.startsWith('hip'))return'hip';
+  if(n.startsWith('kn'))return'kn';if(n.startsWith('an'))return'an';if(n.startsWith('ft'))return'ft';return'sp';
+}
+function massOf(n){
+  if(n==='root')return 8;if(n.startsWith('sp')||n==='neck')return 7;if(n==='head')return 5;
+  if(n.startsWith('clav')||n.startsWith('sh'))return 2;if(n.startsWith('el'))return 1.5;
+  if(n.startsWith('wr')||n.startsWith('hd'))return .8;if(n.startsWith('hip'))return 2;
+  if(n.startsWith('kn'))return 3;if(n.startsWith('an'))return 1.5;if(n.startsWith('ft'))return .5;return 1;
+}
+
+/* ---------- move generators (same six as motion-review) ---------- */
+const MOVES=[
+  {id:'handstand',name:'Handstand freeze',style:'breaking',bpm:92,
+   gen(b){const s=Math.sin(b*Math.PI/4),a={};a.sp1=[-2+3*s,0,2*s];a.sp2=[4*s,0,-2*s];a.sp3=[-2,0,2*s];
+     a.shL=[178-4*s,0,-6];a.shR=[178+4*s,0,6];a.elL=[0,0,0];a.elR=[-8,0,0];a.wrL=[-6,0,0];a.wrR=[-6,0,0];
+     a.hipL=[8*s,0,7];a.hipR=[-8*s,0,-7];a.knL=[-6,0,0];a.knR=[-12,0,0];a.neck=[-6,0,0];a.head=[-4,0,0];
+     return{root:[.02*s,.90+.012*Math.sin(b*Math.PI*2),0],rootRot:[180,3*s,2*s],a};}},
+  {id:'windmill',name:'Windmill',style:'breaking',bpm:100,
+   gen(b){const sc=Math.sin(b*Math.PI),a={};a.sp1=[-2,0,4*sc];a.sp2=[3*sc,0,-3*sc];a.sp3=[-2,0,3*sc];
+     a.shL=[179,0,-4];a.shR=[179,0,4];a.elL=[-3,0,0];a.elR=[-3,0,0];a.hipL=[12*sc,0,26*sc];a.hipR=[-12*sc,0,-26*sc];
+     a.knL=[-10,0,0];a.knR=[-10,0,0];a.neck=[-5,0,0];a.head=[-3,0,6*sc];
+     return{root:[0,.90+.01*Math.sin(b*Math.PI*4),0],rootRot:[180,b*45,0],a};}},
+  {id:'flare',name:'Flare',style:'breaking',bpm:108,
+   gen(b){const sc=Math.sin(b*Math.PI),a={};a.sp1=[-3,0,3*sc];a.sp2=[2*sc,0,-2*sc];a.sp3=[-2,0,2*sc];
+     a.shL=[179,0,-6];a.shR=[179,0,6];a.elL=[-2,0,0];a.elR=[-2,0,0];a.hipL=[14*sc,0,38];a.hipR=[-14*sc,0,-38];
+     a.knL=[-14,0,0];a.knR=[-14,0,0];a.neck=[-5,0,0];a.head=[-3,0,5*sc];
+     return{root:[0,.88+.015*Math.sin(b*Math.PI*4),0],rootRot:[180,-b*60,0],a};}},
+  {id:'footwork',name:'Footwork',style:'breaking',bpm:96,
+   gen(b){const st=Math.sin(b*Math.PI),a={};a.sp1=[12,0,2*st];a.sp2=[8,0,-2*st];a.sp3=[4,0,2*st];
+     a.hipL=[18*st,0,22];a.hipR=[-18*st,0,-22];a.knL=[-60-12*st,0,0];a.knR=[-60+12*st,0,0];
+     a.shL=[24,0,-14];a.shR=[24,0,14];a.elL=[-26,0,0];a.elR=[-26,0,0];a.wrL=[-10,0,0];a.wrR=[-10,0,0];
+     a.neck=[-6,0,0];a.head=[-4,0,0];return{root:[.02*st,.64+.015*Math.sin(b*Math.PI*2),0],rootRot:[8,0,4*st],a};}},
+  {id:'toprock',name:'Top rock',style:'hip-hop',bpm:96,
+   gen(b){const s=Math.sin(b*Math.PI),a={};a.sp1=[3,0,3*s];a.sp2=[-2*s,0,-3*s];a.sp3=[2,0,4*s];
+     a.hipL=[14*Math.max(0,s),0,6];a.hipR=[14*Math.max(0,-s),0,-6];a.knL=[-26*Math.max(0,s),0,0];a.knR=[-26*Math.max(0,-s),0,0];
+     a.shL=[8,0,-26-14*s];a.shR=[8,0,26-14*s];a.elL=[-38,0,0];a.elR=[-38,0,0];a.neck=[-2,0,0];a.head=[0,0,3*s];
+     return{root:[.05*s,.93+.02*Math.abs(s),0],rootRot:[0,6*s,4*s],a};}},
+  {id:'bridge',name:'Back bridge',style:'flexibility',bpm:80,
+   gen(b){const c=((b%8)+8)%8;let e=c<2?c/2:c<6?1:(8-c)/2;e=e*e*(3-2*e);const a={};
+     a.sp1=[-22*e,0,0];a.sp2=[-26*e,0,0];a.sp3=[-22*e,0,0];a.hipL=[20*e,0,8*e];a.hipR=[20*e,0,-8*e];
+     a.knL=[-34*e,0,0];a.knR=[-34*e,0,0];a.shL=[-38*e,0,-10*e];a.shR=[-38*e,0,10*e];a.elL=[-18*e,0,0];
+     a.elR=[-18*e,0,0];a.neck=[-10*e,0,0];a.head=[-8*e,0,0];return{root:[0,.93-.30*e,0],rootRot:[-10*e,0,0],a};}}
+];
+
+/* ---------- contact lifecycle schedule, 8-beat cycle ---------- */
+// start inclusive, end exclusive; cyclic wrap handled by c in [0,8)
+const CONTACT={
+  handstand:{hdL:[0,8],hdR:[0,8]},
+  windmill:{hdL:[0,4],hdR:[4,8]},
+  flare:{hdL:[0,8],hdR:[0,8]},
+  footwork:{hdL:[0,3],ftL:[3,6],hdR:[6,8]},
+  toprock:{ftL:[0,8],ftR:[0,8]},
+  bridge:{hdL:[0,8],hdR:[0,8],ftL:[0,8],ftR:[0,8]}
+};
+const LIMBS=['hdL','hdR','ftL','ftR'];
+
+/* ---------- scene ---------- */
+const cv=document.getElementById('cv');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x45484c);
+const camera=new THREE.PerspectiveCamera(34,1,.1,80);
+camera.position.set(0,2.05,8.7);camera.lookAt(0,1,0);
+scene.add(new THREE.AmbientLight(0xffffff,1.25));
+const key=new THREE.DirectionalLight(0xfff4e6,2.3);key.position.set(3,6,5);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-7;key.shadow.camera.right=7;key.shadow.camera.top=4;key.shadow.camera.bottom=-4;scene.add(key);
+const fill=new THREE.DirectionalLight(0xcfe0ff,.8);fill.position.set(-4,2,-2);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,40),new THREE.MeshStandardMaterial({color:0x35383c,roughness:.95}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(30,30,0x5a5e62,0x484c50);grid.position.y=.002;scene.add(grid);
+
+const matBody=new THREE.MeshStandardMaterial({color:0xe3e0d6,roughness:.5});
+const matSpine=new THREE.MeshStandardMaterial({color:0xcdd4cf,roughness:.45,metalness:.1});
+const matJoint=new THREE.MeshStandardMaterial({color:0xb9bdb7,roughness:.55});
+const matHead=new THREE.MeshStandardMaterial({color:0xeae7dd,roughness:.6});
+const unit=new THREE.CylinderGeometry(1,1,1,10);
+
+function buildRig(name,body,x){
+  const group=new THREE.Group();group.position.x=x;scene.add(group);
+  const R={};for(const [n,p,o] of BONES)R[n]={n,p,off:new THREE.Vector3(...o),a:[0,0,0],children:[]};
+  for(const n of ORDER)if(R[n].p)R[R[n].p].children.push(n);
+  const meshes={},joints={},contacts={};
+  for(const n of ORDER){
+    const j=R[n];
+    if(j.p){const isSp=n.startsWith('sp')||n==='neck';const m=new THREE.Mesh(unit,isSp?matSpine:matBody);m.castShadow=true;group.add(m);meshes[n]=m;}
+    const isHead=n==='head',r=isHead?.085:(n.startsWith('hd')?.032:(n.startsWith('ft')?.038:.045));
+    const s=new THREE.Mesh(new THREE.SphereGeometry(r,14,12),isHead?matHead:matJoint);s.castShadow=true;group.add(s);joints[n]=s;
+  }
+  for(const n of LIMBS){
+    const c=new THREE.Mesh(new THREE.RingGeometry(.04,.062,20),new THREE.MeshBasicMaterial({color:0x4d9fb8,side:THREE.DoubleSide,transparent:true,opacity:.85}));
+    c.rotation.x=-Math.PI/2;c.visible=false;group.add(c);contacts[n]=c;
+  }
+  return{name,body,R,meshes,joints,contacts,group,x,offset:V(0,0,0),anchor:{},drift:0,held:{},flash:{}};
+}
+const rigs=Object.keys(BODIES).map((n,i)=>buildRig(n,BODIES[n],(i-1.5)*2.25));
+
+function resize(){const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(cv);addEventListener('resize',resize);resize();
+
+/* ---------- pose + contact pinning ---------- */
+function applyAngles(src,rig,amp){
+  for(const n of ORDER)rig.R[n].a=[0,0,0];
+  for(const k in src.a){if(!rig.R[k])continue;const lim=LIMIT[typeOf(k)]*amp;
+    rig.R[k].a=src.a[k].map(v=>Math.max(-lim,Math.min(lim,v)));}
+  rig.R.root.a=src.rootRot;
+}
+function updateRig(src,rig,offset){
+  const scale=rig.body.scale,thick=Math.cbrt(rig.body.mass);
+  function walk(n,pPos,pQ){
+    const j=rig.R[n],wQ=pQ.clone().multiply(qEuler(j.a));
+    const wP=pPos.clone().add(j.off.clone().multiplyScalar(scale).applyQuaternion(pQ));
+    j.wP=wP;j.wQ=wQ;
+    if(j.p){const m=rig.meshes[n],delta=wP.clone().sub(pPos),len=delta.length();
+      m.position.copy(pPos).add(wP).multiplyScalar(.5);
+      m.quaternion.setFromUnitVectors(V(0,1,0),delta.clone().normalize());
+      const rr=(n.startsWith('sp')||n==='neck'?.046:.030)*thick;m.scale.set(rr,len,rr);}
+    rig.joints[n].position.copy(wP);rig.joints[n].scale.setScalar(thick);
+    for(const c of j.children)walk(c,wP,wQ);
+  }
+  walk('root',V(...src.root).add(offset),new THREE.Quaternion());
+}
+function poseAll(b){
+  const mv=MOVES.find(m=>m.id===state.move),c=((b%8)+8)%8,sched=CONTACT[mv.id];
+  const amp=RANGES[state.range];
+  for(const rig of rigs){
+    // determine held limbs this beat
+    const held={};for(const limb of LIMBS){const w=sched[limb];held[limb]=!!(w&&c>=w[0]&&c<w[1]);}
+    // drop anchors for released limbs
+    for(const limb of LIMBS){if(!held[limb]){rig.anchor[limb]=null;rig.flash[limb]=0;}}
+    // first pass with carried offset
+    const src=mv.gen(b,rig.body,amp);
+    applyAngles(src,rig,amp);updateRig(src,rig,rig.offset);
+    // capture anchor at the moment a limb plants
+    for(const limb of LIMBS){if(held[limb]&&!rig.anchor[limb]){rig.anchor[limb]=rig.joints[limb].position.clone();rig.flash[limb]=1;}}
+    // correct root by mean drift of planted limbs (X/Z only)
+    let dx=0,dz=0,n=0;
+    for(const limb of LIMBS)if(held[limb]&&rig.anchor[limb]){const p=rig.joints[limb].position,a=rig.anchor[limb];dx+=a.x-p.x;dz+=a.z-p.z;n++;}
+    if(n){rig.offset.x=Math.max(-.32,Math.min(.32,rig.offset.x+dx/n));
+          rig.offset.z=Math.max(-.32,Math.min(.32,rig.offset.z+dz/n));}
+    // second pass with corrected offset
+    updateRig(src,rig,rig.offset);
+    // measure residual drift in cm (X/Z)
+    let drift=0;
+    for(const limb of LIMBS)if(held[limb]&&rig.anchor[limb]){const p=rig.joints[limb].position,a=rig.anchor[limb];
+      drift=Math.max(drift,Math.hypot(a.x-p.x,a.z-p.z));rig.flash[limb]=Math.max(0,rig.flash[limb]-.012);}
+    rig.drift=drift*100;rig.held=held;
+    // contact rings sit on the pinned target, colour by plant flash / hold
+    for(const limb of LIMBS){const cObj=rig.contacts[limb];
+      if(held[limb]&&rig.anchor[limb]){cObj.visible=true;cObj.position.set(rig.anchor[limb].x,.006,rig.anchor[limb].z);
+        cObj.material.color.set(rig.flash[limb]>.05?0x7fb0ff:0x4d9fb8);}
+      else cObj.visible=false;}
+  }
+}
+
+/* ---------- audio: synthesized clock, no external signal ---------- */
+let AC=null,master=null,playing=false,musicOn=true,bpm=92,beat=0,anchorPerf=0,anchorBeat=0,nextClick=0;
+function ensureAudio(){if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.35;master.connect(AC.destination);}if(AC.state==='suspended')AC.resume();}
+function tick(t,strong){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(strong?180:900,t);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(strong?.7:.18,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+(strong?.12:.04));
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+.16);}
+function schedule(){if(!AC||!musicOn)return;const spb=60/bpm;
+  while(nextClick<AC.currentTime+.15){tick(nextClick,Math.floor(anchorBeat+(nextClick-(anchorPerf?anchorPerf:AC.currentTime))/spb)%4===0);nextClick+=spb;}}
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+const state={move:MOVES[0].id,range:'Natural',bpm:92};
+$('move').innerHTML=MOVES.map(m=>`<option value="${m.id}">${m.name} · ${m.style}</option>`).join('');
+$('names').innerHTML=rigs.map(r=>`<div><b>${r.name}</b><span>${r.body.prop}</span></div>`).join('');
+
+function laneHTML(mv){
+  const sched=CONTACT[mv.id];
+  return LIMBS.filter(l=>sched[l]).map(l=>`<div class="lane"><div class="lab">${l} · ${l.startsWith('hd')?'hand':'foot'}</div><div class="cells">${
+    Array.from({length:8},(_,i)=>{const w=sched[l],hold=i>=w[0]&&i<w[1];const plant=i===w[0];
+      return `<div class="cell ${plant?'plant':hold?'hold':''}">${plant?`<i${l.endsWith('R')?' class="r"':''}></i>`:''}</div>`;}).join('')
+  }</div></div>`).join('');
+}
+function renderCards(){
+  const mv=MOVES.find(m=>m.id===state.move);
+  $('cards').innerHTML=rigs.map(r=>`<div class="rcard"><div class="top"><b>${r.name}</b><span class="prop">${r.body.prop}</span></div>
+    <div class="metric"><span>support drift (X/Z)</span><b id="d-${r.name}">0.0 cm</b></div>
+    <div class="metric"><span>planted now</span><b id="p-${r.name}">—</b></div>
+    ${laneHTML(mv)}</div>`).join('');
+}
+function selectMove(id){state.move=id;const m=MOVES.find(x=>x.id===id);bpm=m.bpm;state.bpm=bpm;$('bpm').value=bpm;$('bpmv').textContent=bpm;
+  beat=0;anchorPerf=performance.now()/1000;anchorBeat=0;for(const r of rigs){r.offset.set(0,0,0);r.anchor={};}
+  $('move').value=id;renderCards();poseAll(0);}
+$('move').addEventListener('change',e=>selectMove(e.target.value));
+$('range').addEventListener('change',e=>{state.range=e.target.value;poseAll(beat);});
+$('bpm').addEventListener('input',e=>{bpm=+e.target.value;state.bpm=bpm;$('bpmv').textContent=bpm;
+  anchorPerf=performance.now()/1000;anchorBeat=beat;if(AC)nextClick=AC.currentTime;});
+$('scrub').addEventListener('input',e=>{beat=+e.target.value;anchorPerf=performance.now()/1000;anchorBeat=beat;poseAll(beat);});
+$('step').addEventListener('click',()=>{beat=Math.floor(beat)+1;anchorPerf=performance.now()/1000;anchorBeat=beat;$('scrub').value=beat;poseAll(beat);});
+$('play').addEventListener('click',()=>{ensureAudio();playing=!playing;anchorPerf=performance.now()/1000;anchorBeat=beat;
+  if(AC)nextClick=AC.currentTime;$('play').textContent=playing?'❚❚ Pause':'▶ Play';$('play').classList.toggle('on',playing);});
+$('music').addEventListener('click',()=>{musicOn=!musicOn;$('music').textContent=musicOn?'Music on':'Music off';$('music').classList.toggle('on',musicOn);});
+
+/* ---------- loop ---------- */
+function frame(){
+  if(playing){beat=anchorBeat+(performance.now()/1000-anchorPerf)/(60/bpm);beat=Math.max(0,beat);schedule();}
+  $('scrub').value=beat%8;$('playhead').style.left=(beat%8)/8*100+'%';
+  poseAll(beat);
+  for(const r of rigs){
+    const d=$('d-'+r.name),p=$('p-'+r.name);
+    if(d){d.textContent=r.drift.toFixed(1)+' cm';d.className=r.drift<1.5?'good':r.drift<4?'':'warn';}
+    if(p){const h=LIMBS.filter(l=>r.held[l]);p.textContent=h.length?h.join(' '):'—';}
+  }
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+selectMove(MOVES[0].id);
+frame();
+
+/* debug API for verification */
+window.__lab={MOVES,BODIES,RANGES,CONTACT,rigs,state,select:selectMove,
+  get beat(){return beat;},setBeat(b){beat=b;anchorPerf=performance.now()/1000;anchorBeat=b;poseAll(b);},
+  get drift(){return rigs.map(r=>({name:r.name,drift:+r.drift.toFixed(2),held:LIMBS.filter(l=>r.held[l]),offset:[+r.offset.x.toFixed(3),+r.offset.z.toFixed(3)]}));}};
+</script>
+</body>
+</html>
