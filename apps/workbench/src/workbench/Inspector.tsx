@@ -11,6 +11,7 @@ export interface InspectorProps {
   readonly status: TestStatus;
   readonly verdict: Verdict;
   readonly count: number;
+  readonly nudgeStep: number;
   readonly onNudge: (delta: number) => void;
   readonly onReset: () => void;
   readonly onUndo: () => void;
@@ -38,6 +39,7 @@ export function Inspector({
   status,
   verdict,
   count,
+  nudgeStep,
   onNudge,
   onReset,
   onUndo,
@@ -106,8 +108,8 @@ export function Inspector({
           </Text>
 
           <View style={{ flexDirection: 'row', gap: theme.space[2] }}>
-            <Button label="−10°" variant="outline" style={{ flex: 1 }} onPress={() => onNudge(-10)} disabled={!limit.editable} />
-            <Button label="+10°" variant="outline" style={{ flex: 1 }} onPress={() => onNudge(10)} disabled={!limit.editable} />
+            <Button label={`−${nudgeStep}°`} variant="outline" style={{ flex: 1 }} onPress={() => onNudge(-nudgeStep)} disabled={!limit.editable} />
+            <Button label={`+${nudgeStep}°`} variant="outline" style={{ flex: 1 }} onPress={() => onNudge(nudgeStep)} disabled={!limit.editable} />
           </View>
         </>
       ) : (
