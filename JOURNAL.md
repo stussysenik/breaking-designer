@@ -128,3 +128,13 @@
 - Honest gaps recorded: 2D FK without IK, no physics, no pointer drag (press + ±10°), no persistence or export, arrow-key nudging missing. Tap targets and focus rings work
 - Local commit only; no push — publishing stays an owner gate
 
+## 2026-11-21 (three stages)
+- Owner: "this is even worse than our mock up... like have stages... EDITOR; SETTINGS; GALLERY" — replaced the single-screen workbench with three named stages on real `expo-router` routes, always visible in a top nav
+- `5573fb5 refactor(shell): lift editor state into stages` — added `MoveStore` context shared by all stages, `StageNav` (active tab underline) and `StageHeader`; rewired editor to read from the store; `nudgeStep` now a prop of `Inspector`; `.expo/` ignored
+- `f47fdf6 feat(settings): add session settings stage` — name, nudge step (5/10/15), zone labels, light/dark, all mutating the shared store; `Pressable` radios for real tap targets on web and native
+- `gallery.tsx` (this batch) — keyframe list with count, plain-language pose description and per-key verdict; pressing a row loads the pose back into the editor; honest empty state with `Open editor`
+- Verified on real Chrome at 1440×900: 3 tabs, nudge 5° reflected as `−5°` button, dark canvas `rgb(0,0,0)`, empty state renders, Test→Keep gives `01 keys`, gallery row loads back to editor, zero page errors — all captured in `docs/mocks/2026-11-21-stages/` with `design.md`
+- Capture timing fix: 300ms after `networkidle` painted a nav-only gallery on first route load; 900ms is the reliable wait — recorded in `design.md`, not a UI defect
+- Honest gaps unchanged from the workbench run: 2D FK, no IK/physics, press + ±° instead of pointer drag, session-only persistence; gallery is an in-memory list, no `.move.json` round-trip
+- Committed locally on `main`; no push — publishing stays an owner gate
+
