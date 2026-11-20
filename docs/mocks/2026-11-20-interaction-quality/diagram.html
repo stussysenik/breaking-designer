@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interaction quality — the workbench loop</title>
+<style>
+  :root {
+    /* constrained-todo · packages/design · tokens.ts */
+    --canvas: #fcfcfc;
+    --surface: #ffffff;
+    --text: #1c1c1c;
+    --text-muted: #646464;
+    --text-subtle: #8d8d8d;
+    --border: #d9d9d9;
+    --border-strong: #bbbbbb;
+    --accent: #b23c14;
+
+    --s1: 2px; --s2: 4px; --s3: 8px; --s4: 12px;
+    --s5: 16px; --s6: 24px; --s7: 32px; --s8: 48px; --s9: 64px; --s10: 96px;
+
+    --r2: 2px; --r4: 4px; --r8: 8px;
+    --fast: 120ms; --base: 200ms;
+    --ease: cubic-bezier(.2, 0, 0, 1);
+  }
+
+  * { box-sizing: border-box; }
+
+  html { background: var(--canvas); }
+
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--text);
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection { background: var(--text); color: var(--canvas); }
+
+  .page {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--s9) var(--s8) var(--s10);
+  }
+
+  /* type roles — TYPE scale from constrained-todo */
+  .micro {
+    font-size: 11px; line-height: 14px; letter-spacing: .7px;
+    font-weight: 500; text-transform: uppercase;
+  }
+  .caption { font-size: 12px; line-height: 16px; letter-spacing: .2px; }
+  .label   { font-size: 13px; line-height: 18px; letter-spacing: .1px; font-weight: 500; }
+  .body    { font-size: 15px; line-height: 21px; letter-spacing: 0; }
+  .title   { font-size: 17px; line-height: 24px; letter-spacing: -.2px; font-weight: 500; }
+  .heading { font-size: 22px; line-height: 28px; letter-spacing: -.4px; font-weight: 500; }
+  .statement { font-size: 26px; line-height: 32px; letter-spacing: -.6px; font-weight: 400; }
+  .numeral {
+    font-size: 56px; line-height: 60px; letter-spacing: -2.8px;
+    font-weight: 500; font-variant-numeric: tabular-nums;
+  }
+  .midnum {
+    font-size: 26px; line-height: 28px; letter-spacing: -.6px;
+    font-weight: 500; font-variant-numeric: tabular-nums;
+  }
+
+  .muted { color: var(--text-muted); }
+  .subtle { color: var(--text-subtle); }
+  .accent { color: var(--accent); }
+  .maxw { max-width: 560px; }
+
+  /* header */
+  .head { padding-bottom: var(--s8); border-bottom: 1px solid var(--border); }
+
+  .head-top {
+    display: flex; justify-content: space-between; gap: var(--s6);
+    padding-bottom: var(--s8);
+  }
+
+  .head-grid {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    gap: var(--s8);
+  }
+
+  .head-copy { max-width: 560px; }
+
+  .stats { display: flex; gap: var(--s9); }
+  .stat { text-align: right; }
+  .stat .micro { margin-top: var(--s3); color: var(--text-muted); }
+
+  /* bands */
+  .band { padding-top: var(--s8); }
+  .band-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: var(--s6); padding-bottom: var(--s5);
+  }
+
+  /* 01 · loop */
+  .loop {
+    display: grid; grid-template-columns: repeat(6, 1fr);
+    border-top: 1px solid var(--text);
+  }
+
+  .station {
+    display: flex; flex-direction: column;
+    padding: var(--s5) var(--s5) var(--s5) 0;
+    border-right: 1px solid var(--border);
+    transition: background var(--fast) var(--ease);
+  }
+  .station:last-child { border-right: 0; padding-right: 0; }
+  .station:hover { background: var(--surface); }
+
+  .station .midnum { margin-bottom: var(--s4); }
+  .station .title { margin-bottom: var(--s3); }
+  .gate {
+    margin-top: auto; padding-top: var(--s3);
+    border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: var(--s1);
+  }
+  .gate .micro { color: var(--text-muted); }
+
+  .verdict-station .midnum { color: var(--accent); }
+  .verdict-station .gate { border-top-color: var(--accent); }
+
+  .return {
+    display: flex; align-items: center; gap: var(--s4);
+    padding-top: var(--s5); margin-top: var(--s2);
+  }
+  .return-line { flex: 1; height: 1px; background: var(--border); }
+  .return .micro { white-space: nowrap; }
+  .return-arrow { color: var(--accent); font-size: 15px; }
+
+  /* 02 · invariants */
+  .inv {
+    display: grid; grid-template-columns: 1fr 1fr;
+    column-gap: var(--s8); border-top: 1px solid var(--text);
+  }
+  .inv-item {
+    display: flex; gap: var(--s4);
+    padding: var(--s5) 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .inv-num { min-width: 40px; color: var(--text-muted); padding-top: 3px; }
+  .inv-item .title { margin-bottom: var(--s1); }
+
+  /* 03 · surface */
+  .ratio {
+    display: flex; border-top: 1px solid var(--text);
+    border-bottom: 1px solid var(--border);
+    min-height: 108px;
+  }
+  .seg {
+    padding: var(--s5);
+    display: flex; flex-direction: column; justify-content: space-between;
+    border-right: 1px solid var(--border);
+  }
+  .seg:last-child { border-right: 0; }
+  .seg-stage { flex: 0 0 60%; background: var(--surface); }
+  .seg-controls { flex: 0 0 30%; }
+  .seg-state { flex: 0 0 10%; padding-right: 0; }
+  .seg .micro { margin-bottom: var(--s6); }
+
+  .states {
+    display: flex; align-items: baseline; flex-wrap: wrap;
+    gap: var(--s2) var(--s5); padding-top: var(--s5);
+  }
+  .states .micro { margin-right: var(--s3); color: var(--text-muted); }
+  .state-unstable { color: var(--accent); }
+
+  /* 04 · interaction states */
+  .istates {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    border-top: 1px solid var(--text);
+  }
+  .istate {
+    padding: var(--s5) var(--s5) var(--s5) 0;
+    border-right: 1px solid var(--border);
+  }
+  .istate:last-child { border-right: 0; padding-right: 0; }
+  .istate .micro { display: block; margin-bottom: var(--s4); }
+  .istate .caption { color: var(--text-muted); }
+
+  /* 05 · libraries */
+  .libs { width: 100%; border-collapse: collapse; border-top: 1px solid var(--text); }
+  .libs th {
+    text-align: left; font-size: 11px; line-height: 14px;
+    letter-spacing: .7px; font-weight: 500; text-transform: uppercase;
+    color: var(--text-muted);
+    padding: var(--s3) var(--s5) var(--s3) 0;
+    border-bottom: 1px solid var(--text);
+  }
+  .libs td {
+    padding: var(--s4) var(--s5) var(--s4) 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .libs td:first-child { font-weight: 500; white-space: nowrap; }
+  .libs td:last-child { color: var(--text-muted); padding-right: 0; }
+
+  /* 06 · proof */
+  .gates {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--text);
+  }
+  .gate-cell {
+    padding: var(--s5) var(--s5) var(--s5) 0;
+    border-right: 1px solid var(--border);
+  }
+  .gate-cell:last-child { border-right: 0; padding-right: 0; }
+  .gate-cell .midnum { margin-bottom: var(--s4); color: var(--text-muted); }
+  .gate-cell .title { margin-bottom: var(--s3); }
+
+  /* footer */
+  .foot {
+    margin-top: var(--s9); padding-top: var(--s5);
+    border-top: 1px solid var(--text);
+    display: grid; gap: var(--s2);
+  }
+
+  @media (max-width: 1000px) {
+    .loop { grid-template-columns: repeat(3, 1fr); }
+    .station:nth-child(3) { border-right: 0; }
+    .station:nth-child(n+4) { border-top: 1px solid var(--border); }
+    .inv { grid-template-columns: 1fr; }
+    .istates { grid-template-columns: repeat(2, 1fr); }
+    .istate:nth-child(2n) { border-right: 0; }
+    .ratio { flex-direction: column; }
+    .seg { border-right: 0; border-bottom: 1px solid var(--border); }
+    .seg:last-child { border-bottom: 0; }
+    .seg-stage, .seg-controls, .seg-state { flex: none; }
+    .gates { grid-template-columns: 1fr; }
+    .gate-cell { border-right: 0; border-bottom: 1px solid var(--border); }
+    .gate-cell:last-child { border-bottom: 0; }
+  }
+
+  @media (max-width: 640px) {
+    .page { padding: var(--s7) var(--s5) var(--s8); }
+    .head-top { flex-direction: column; }
+    .head-grid { flex-direction: column; align-items: flex-start; gap: var(--s6); }
+    .stats { gap: var(--s7); }
+    .stat { text-align: left; }
+    .loop { grid-template-columns: 1fr; }
+    .station { border-right: 0; border-bottom: 1px solid var(--border); padding-right: 0; }
+    .istates { grid-template-columns: 1fr; }
+    .libs td:first-child { white-space: normal; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header class="head">
+    <div class="head-top">
+      <span class="micro">Dance workbench · interaction quality</span>
+      <span class="micro muted">2026-11-20 · design diagram</span>
+    </div>
+
+    <div class="head-grid">
+      <div class="head-copy">
+        <h1 class="statement">The loop is the product.</h1>
+        <p class="body muted" style="margin: var(--s4) 0 0;">
+          Six stations from a first drag to a shared move.
+          Seven invariants make the loop honest.
+        </p>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="numeral">06</div>
+          <div class="micro">stations</div>
+        </div>
+        <div class="stat">
+          <div class="numeral">07</div>
+          <div class="micro">invariants</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="band">
+    <div class="band-head">
+      <span class="micro">01 · The loop</span>
+      <span class="micro muted">drag → verdict → file</span>
+    </div>
+
+    <div class="loop">
+      <article class="station">
+        <div class="midnum">01</div>
+        <h2 class="title">Reach</h2>
+        <p class="caption muted">One figure stands. One affordance: drag a hand or foot.</p>
+        <div class="gate"><span class="micro">Gate</span><span class="caption">First edit, no instruction</span></div>
+      </article>
+
+      <article class="station">
+        <div class="midnum">02</div>
+        <h2 class="title">Drag</h2>
+        <p class="caption muted">The value moves with the pointer. No dialogs.</p>
+        <div class="gate"><span class="micro">Gate</span><span class="caption">The handle shows the value it holds</span></div>
+      </article>
+
+      <article class="station">
+        <div class="midnum">03</div>
+        <h2 class="title">Answer</h2>
+        <p class="caption muted">Length, limits, coupled spine answer the drag.</p>
+        <div class="gate"><span class="micro">Gate</span><span class="caption">Impossible reach clamps and names the joint</span></div>
+      </article>
+
+      <article class="station verdict-station">
+        <div class="midnum">04</div>
+        <h2 class="title">Verdict</h2>
+        <p class="caption muted">Test returns holds, slips, falls, infeasible.</p>
+        <div class="gate"><span class="micro">Gate</span><span class="caption">Every verdict names a cause</span></div>
+      </article>
+
+      <article class="station">
+        <div class="midnum">05</div>
+        <h2 class="title">Keep</h2>
+        <p class="caption muted">The pose becomes a keyframe. Authored bytes stay fixed.</p>
+        <div class="gate"><span class="micro">Gate</span><span class="caption">Undo is total, down to factory</span></div>
+      </article>
+
+      <article class="station">
+        <div class="midnum">06</div>
+        <h2 class="title">Share</h2>
+        <p class="caption muted">The move is a file. Someone else opens it.</p>
+        <div class="gate"><span class="micro">Gate</span><span class="caption">Round-trip and deterministic playback</span></div>
+      </article>
+    </div>
+
+    <div class="return">
+      <span class="micro muted">the file travels</span>
+      <span class="return-arrow">→</span>
+      <span class="micro">a new first edit</span>
+      <span class="return-line"></span>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="band-head">
+      <span class="micro">02 · Usability invariants</span>
+      <span class="micro muted">measured, not felt</span>
+    </div>
+
+    <div class="inv">
+      <div class="inv-item">
+        <span class="inv-num micro">U1</span>
+        <div>
+          <div class="title">First edit needs no instruction</div>
+          <div class="caption muted">Time to first drag. Phone. New user.</div>
+        </div>
+      </div>
+      <div class="inv-item">
+        <span class="inv-num micro">U2</span>
+        <div>
+          <div class="title">Every control shows the value it holds</div>
+          <div class="caption muted">Angle, limit, mass, friction.</div>
+        </div>
+      </div>
+      <div class="inv-item">
+        <span class="inv-num micro">U3</span>
+        <div>
+          <div class="title">Every verdict names a cause</div>
+          <div class="caption muted">holds / slips / falls / infeasible.</div>
+        </div>
+      </div>
+      <div class="inv-item">
+        <span class="inv-num micro">U4</span>
+        <div>
+          <div class="title">Every state reversible, including factory</div>
+          <div class="caption muted">Undo covers authoring and physics.</div>
+        </div>
+      </div>
+      <div class="inv-item">
+        <span class="inv-num micro">U5</span>
+        <div>
+          <div class="title">Keyboard parity with drag</div>
+          <div class="caption muted">Every handle focusable. Ring visible.</div>
+        </div>
+      </div>
+      <div class="inv-item">
+        <span class="inv-num micro">U6</span>
+        <div>
+          <div class="title">File round-trips; playback is deterministic</div>
+          <div class="caption muted">Same bytes, same frames, same build.</div>
+        </div>
+      </div>
+      <div class="inv-item">
+        <span class="inv-num micro">U7</span>
+        <div>
+          <div class="title">Failure is visible, never silent</div>
+          <div class="caption muted">No false green. No dead end.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="band-head">
+      <span class="micro">03 · The surface</span>
+      <span class="micro muted">60 / 30 / 10</span>
+    </div>
+
+    <div class="ratio">
+      <div class="seg seg-stage">
+        <span class="micro">60 · stage</span>
+        <span class="caption muted">figure · floor · contacts · COM · support</span>
+      </div>
+      <div class="seg seg-controls">
+        <span class="micro">30 · controls</span>
+        <span class="caption muted">joint · limits · mass · friction</span>
+      </div>
+      <div class="seg seg-state">
+        <span class="micro">10 · state</span>
+        <span class="caption muted">timeline · keyframes · verdict · playhead</span>
+      </div>
+    </div>
+
+    <div class="states">
+      <span class="micro">States</span>
+      <span class="caption muted">first run</span>
+      <span class="caption muted">posing</span>
+      <span class="caption muted">simulating</span>
+      <span class="caption state-unstable">unstable</span>
+      <span class="caption muted">playing</span>
+      <span class="caption muted">empty / error</span>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="band-head">
+      <span class="micro">04 · Interaction states</span>
+      <span class="micro muted">one implementation, every control</span>
+    </div>
+
+    <div class="istates">
+      <div class="istate">
+        <span class="micro">Default</span>
+        <span class="caption">ink at rest</span>
+      </div>
+      <div class="istate">
+        <span class="micro">Hover</span>
+        <span class="caption">opacity 0.72</span>
+      </div>
+      <div class="istate">
+        <span class="micro">Pressed</span>
+        <span class="caption">opacity 0.55</span>
+      </div>
+      <div class="istate">
+        <span class="micro">Focus</span>
+        <span class="caption">2px ring, 2px offset</span>
+      </div>
+      <div class="istate">
+        <span class="micro">Disabled</span>
+        <span class="caption">opacity plus announced state, never colour alone</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="band-head">
+      <span class="micro">05 · Open-source help</span>
+      <span class="micro muted">boring on purpose</span>
+    </div>
+
+    <table class="libs">
+      <thead>
+        <tr>
+          <th>Library</th>
+          <th>Role</th>
+          <th>Why it earns its place</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>three</td>
+          <td class="caption">Renderer</td>
+          <td class="caption">WebGL baseline. Cheap devices first.</td>
+        </tr>
+        <tr>
+          <td>@react-three/fiber</td>
+          <td class="caption">React renderer</td>
+          <td class="caption">Scene as components; events on handles.</td>
+        </tr>
+        <tr>
+          <td>@react-three/drei</td>
+          <td class="caption">Helpers</td>
+          <td class="caption">Orbit controls, gizmos, labels.</td>
+        </tr>
+        <tr>
+          <td>@react-three/rapier</td>
+          <td class="caption">Physics bindings</td>
+          <td class="caption">Validation preview. Never writes keyframes.</td>
+        </tr>
+        <tr>
+          <td>zod</td>
+          <td class="caption">Schema</td>
+          <td class="caption">Parse <code>.move.json</code> at the boundary.</td>
+        </tr>
+        <tr>
+          <td>zustand</td>
+          <td class="caption">Editor state</td>
+          <td class="caption">One small store. No boilerplate.</td>
+        </tr>
+        <tr>
+          <td>radix primitives</td>
+          <td class="caption">Accessibility</td>
+          <td class="caption">Focus, menus and dialogs done right.</td>
+        </tr>
+        <tr>
+          <td>vitest</td>
+          <td class="caption">Tests</td>
+          <td class="caption">One command gates every commit.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="caption muted" style="margin: var(--s4) 0 0;">
+      Later, when share ships: playwright for real-surface proof, lz-string for a move compressed into a URL.
+    </p>
+  </section>
+
+  <section class="band">
+    <div class="band-head">
+      <span class="micro">06 · Proof</span>
+      <span class="micro muted">three gates, no vibes</span>
+    </div>
+
+    <div class="gates">
+      <div class="gate-cell">
+        <div class="midnum">01</div>
+        <div class="title">Commit</div>
+        <div class="caption muted">tsc --noEmit · oxlint · prettier --check · vitest</div>
+      </div>
+      <div class="gate-cell">
+        <div class="midnum">02</div>
+        <div class="title">Slice</div>
+        <div class="caption muted">V1–V7 assertions · negative fixtures · replay determinism</div>
+      </div>
+      <div class="gate-cell">
+        <div class="midnum">03</div>
+        <div class="title">Surface</div>
+        <div class="caption muted">before/after from the real screen · keyboard parity</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="micro">Tokens · constrained-todo / packages/design</div>
+    <div class="caption muted">SPACING_STEPS 0–96 · TYPE 11–56 · RADII 0–20 · MOTION 120–520 · NEUTRALS 12 steps · semantic roles</div>
+    <div class="caption muted">Design diagram, not production. No shadows, no gradients, no cards — hierarchy from scale and hairlines.</div>
+  </footer>
+
+</main>
+</body>
+</html>
