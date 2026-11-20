@@ -85,3 +85,36 @@
 - Visual proof: `shot.png` (handstand, 0.0 cm), `shot-windmill.png` (alternating hand lanes), `shot-extreme.png` (flare, drift 21–25 cm), `shot-playing.png`
 - Production code and task ledger still gated on owner yes against these screenshots
 
+## 2026-11-20 (strategy & execution capture)
+- Appended `## Strategy` to `RESEARCH.md` — owner-confirmed product thesis, kept as a view over the cited research; the literature verdict above stays the citation source of truth
+- Pain both worlds: dance cannot write down/check/teach a move without the author; sport has no objective reference for judging. Choreography is labor, not an asset
+- Company: choreography infrastructure — a move format + workbench, not an animation app. Studios/federations pay, hobbyists spread the format free. General foundation first, breaking as flagship
+- Execution thesis: format is the company; sequence format+author → verdict → library/federation → breaking flagship → formations/export. Supersedes the earlier "static inversions first / two moves" wedge
+- Owner objection answered: compute was not the blocker — IK, ZMP, friction cones, BVH retargeting were textbook by 2008. Missing pieces were licensed data, cheap browser 3D, and an explicit validity spec. What changed: ACCAD CC-BY/CMU unrestricted mocap, WebGL/WebGPU on phones, Rapier, published breaking load data
+- LA28 facts verified from current sources (WDSF, Snopes, Yahoo, L'Équipe, Paris results book, NBC): exclusion decided Oct 2023 before Paris, not caused by Raygun; WDSF submitted a Brisbane 2032 bid 2026-08-21
+- Open questions recorded in `RESEARCH.md`: design-partner studio/federation for v1, and whether verdict ships in v1 or after first shared move
+- `IDEAS/` left untouched (owner-owned manual notes); `D IDEA.md` and `?? IDEAS/` are pre-existing and not staged
+
+## 2026-11-20 (technical execution plan)
+- Owner: "focus on the technical execution how do we build it" — wrote `docs/superpowers/plans/2026-11-20-move-format-core.md` via `writing-plans`
+- Scope: one independently testable subsystem first — headless strict-TS core that defines, parses, authors and validates the `.move.json` move file; V1/V2/V6 only. Supersedes trying to plan all seven modules in one document — each later subsystem gets its own plan
+- Why first: the move format is the company (`RESEARCH.md:59`); the operable surface was already proven in H0 mocks, so making the object real is the correct next slice. No UI, no Three.js, no Rapier in this plan — V3/V4/V5/V7 need the physics simulator
+- Stack pinned: TypeScript strict, Vitest, oxlint, prettier, husky, Node; no `any` (type the boundary), cheap-first verification, no E2E
+- Five tasks, TDD steps, exports pinned in Interfaces blocks, five Review Focus inputs each mapped to a test; M01 flowchart after Context per the plan-diagram rule
+- Not committed and not pushed; production code and task ledger open only on owner yes against the plan
+
+## 2026-11-20 (interaction quality diagram)
+- Owner: "create a visual diagram" for interaction design/usability, and "take up the design-system of constrained-todo" — built `docs/mocks/2026-11-20-interaction-quality/diagram.html` + `shot.png` + `design.md`
+- Design system is the real one: tokens and semantic roles copied from `constrained-todo/packages/design/src/tokens.ts`, `theme.ts`, `interaction.ts` — spacing 0–96, type 11–56, 12-step neutrals, one accent `#b23c14`, hairlines instead of cards
+- Content: six-station loop (Reach → Drag → Answer → Verdict → Keep → Share), seven usability invariants U1–U7, 60/30/10 surface, five interaction states, open-source library table, three proof gates
+- Verified from the real surface: Playwright full-page capture at 1440×2359 with Chrome; one layout fix after viewing — station gates were misaligned, fixed with flex `margin-top: auto` so every gate sits on the same line
+- Honest limit recorded in `design.md`: the 10% state segment wraps at desktop and the 60/30/10 bar stacks on narrow screens; hover/focus/disabled are specified, not captured
+- No production code; this is a design diagram on the constrained-todo tokens, not a workbench wireframe
+
+## 2026-11-20 (git checkpoint)
+- Owner: "we've lots of changes use git often" — batched the accumulated work into seven atomic commits, one concern each: monorepo scaffold, design package, workbench app, interaction-quality mock, workbench mock shots, move-format plan, research/views
+- Added `dist/` to `.gitignore` so the Expo web export stays out of history; the PNG trailing-whitespace warnings from the global pre-commit hook are the text check reading binary files, not a real defect
+- `npm run typecheck` verified exit 0 before committing; all seven commits passed the IPO pre-commit hook
+- `IDEAS/` and the `IDEA.md` deletion are owner-owned manual notes — left untouched and unstaged, per the hands-off rule
+- Committed locally on `main`; no push — publishing is an owner gate
+
