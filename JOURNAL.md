@@ -157,3 +157,15 @@
 - File is 258 lines of one cohesive data module; no drag, viewport, presets UI, clip track or `.move.json` yet — those are slices 2–3
 - Committed locally on `main`; no push — publishing stays an owner gate
 
+## 2026-11-21 (rig 3d port · slice 2 · staging route)
+- Owner "Yes everything" authorizes porting the approved mock into Expo; this slice keeps the 2D app untouched and adds a separate `app/rig3d.tsx` staging route so the port stays reversible
+- `Viewport3.tsx` renders `three` on a manually appended canvas inside a host `View` ref (web-first); native shows an honest fallback until an `expo-gl` surface exists. Exposes `screenPos`, `sceneChildren` for real interaction and verification
+- Interactive surface matches the mock: drag joints with IK, space-orbit, wheel-zoom, scrub/play, 22-joint picker, bendable spine, body presets, independent ghost/trail toggles, world track, COM dot + shadow, support band
+- `rigFixtures.ts` holds named poses, body presets and the 60-step world clip — a procedural stand-in for a pose estimator, not mocap
+- Verification was masked for two rounds by a stale bundle: the server ran with `CI=1` ("reloads are disabled"), so identical stack line numbers persisted after edits. Fixed by restarting without `CI=1` and `--clear` — recorded here so the next session never re-debuges a fixed bug
+- Three real fixes: first rAF timestamp can precede `performance.now()` → negative `dt` → out-of-range sample (`clamp dt ≥ 0`); `sampleWorld` now guards non-finite `u`; RN-web omits `nativeEvent.locationX` on press → seek reads the real DOM rect with a finite guard
+- Verified on real Chrome at 1440×900 with the fresh bundle, zero page errors: `joints=22`, `sceneChildren=60`, `hasGeometry=true`, `bodyDelta=0.52`, `dragMoved=0.618`, `spineSel=spineU`, `ghostToggled=true`, `trailUnchanged=true`, `source=video`, `playheadAdvanced=0.25`, `worldDelta=4.75`, `worldAnimates=true`, `seekedPlayhead=0.55`, `bodyKey=Stocky`, `errors=[]`
+- `npm run typecheck` exit 0; `npm run export:web` passes 4 routes incl. `rig3d` (872KB — three.js). Captures: `docs/mocks/2026-11-21-rig3d/app-shot.png` (`holds`) and `app-shot-video.png` (`holds`, video/world)
+- Honest gaps: `MoveStore` and the three real stages are still 2D-angle based — a real port must migrate the store and its consumers, not swap only the Stage; no `.move.json` round-trip, no physics; native viewport is a fallback
+- Committed locally on `main`; no push — publishing stays an owner gate
+

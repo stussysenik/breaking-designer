@@ -223,6 +223,129 @@ export function supportOf(pose: Pose3): Support {
   return 'flight';
 }
 
+/* ---------------- public vector + pose operations ----------------
+ * Pure helpers shared by the viewport and the fixture library. Vec3 in, Vec3 out. */
+
+export const vec = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+export const vadd = (a: Vec3, b: Vec3): Vec3 => vec(a.x + b.x, a.y + b.y, a.z + b.z);
+export const vsub = (a: Vec3, b: Vec3): Vec3 => vec(a.x - b.x, a.y - b.y, a.z - b.z);
+export const vscale = (a: Vec3, k: number): Vec3 => vec(a.x * k, a.y * k, a.z * k);
+export const vdot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z;
+export const vcross = (a: Vec3, b: Vec3): Vec3 =>
+  vec(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+export const vlen = (a: Vec3): number => Math.sqrt(vdot(a, a));
+export const vnorm = (a: Vec3): Vec3 => (vdot(a, a) < 1e-8 ? vec(0, 0, 0) : vscale(a, 1 / vlen(a)));
+export const vlerp = (a: Vec3, b: Vec3, t: number): Vec3 => vadd(a, vscale(vsub(b, a), t));
+
+export function translatePose(pose: Pose3, delta: Vec3): Pose3 {
+  const out = {} as Record<JointId3, Vec3>;
+  for (const n of JOINTS3) out[n] = vadd(pose[n], delta);
+  return out;
+}
+
+/** Rotate every joint around a pivot by Rodrigues' formula. Drives inversions and spine bends. */
+export function rotatePose(pose: Pose3, axis: Vec3, angle: number, pivot: Vec3): Pose3 {
+  const k = vnorm(axis);
+  if (vdot(k, k) < 1e-8) return pose;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const out = {} as Record<JointId3, Vec3>;
+  for (const n of JOINTS3) {
+    const r = vsub(pose[n], pivot);
+    out[n] = vadd(
+      pivot,
+      vadd(vadd(vscale(r, c), vscale(vcross(k, r), s)), vscale(k, vdot(k, r) * (1 - c))),
+    );
+  }
+  return out;
+}
+
+export function lerpPose(a: Pose3, b: Pose3, t: number): Pose3 {
+  const out = {} as Record<JointId3, Vec3>;
+  for (const n of JOINTS3) out[n] = vlerp(a[n], b[n], t);
+  return out;
+}
+
+export interface DragResult {
+  readonly pose: Pose3;
+  readonly limited: boolean;
+}
+
+/**
+ * Port of the mock's applyDrag. Routes a world-space target through the right
+ * constraint: whole-body translate, two-bone arm IK, leg placement, clamped
+ * spine rotation, or direct placement. The viewport only picks joints and targets.
+ */
+export function dragJoint(
+  pose: Pose3,
+  joint: JointId3,
+  target: Vec3,
+  scale: RigScale = NEUTRAL,
+): DragResult {
+  if (joint === 'pelvis') {
+    return { pose: translatePose(pose, vsub(target, pose.pelvis)), limited: false };
+  }
+
+  const side: Side = joint.slice(-1) === 'L' ? 'L' : 'R';
+
+  if (joint === 'handL' || joint === 'handR' || joint === 'wristL' || joint === 'wristR') {
+    let wristTarget = target;
+    if (joint.startsWith('hand')) {
+      const dir = vnorm(vsub(pose[`hand${side}`], pose[`wrist${side}`]));
+      const handLen = limbLength(BONE[`hand${side}`], scale);
+      wristTarget = vadd(target, vscale(dir, -handLen));
+    }
+    const next = twoBone(pose, side, wristTarget, scale) as Record<JointId3, Vec3>;
+    if (!joint.startsWith('hand')) return { pose: next, limited: false };
+    const out = { ...next, [`hand${side}`]: target } as Record<JointId3, Vec3>;
+    return { pose: solve(out, scale), limited: false };
+  }
+
+  if (joint === 'toeL' || joint === 'toeR' || joint === 'ankleL' || joint === 'ankleR') {
+    const ankle = `ankle${side}` as JointId3;
+    const toe = `toe${side}` as JointId3;
+    let ankleTarget = target;
+    if (joint.startsWith('toe')) {
+      const dir = vnorm(vsub(pose[toe], pose[ankle]));
+      ankleTarget = vadd(target, vscale(dir, -limbLength(BONE[toe], scale)));
+    }
+    let out = { ...pose, [ankle]: ankleTarget } as Record<JointId3, Vec3>;
+    out = solve(out, scale) as Record<JointId3, Vec3>;
+    if (joint.startsWith('toe')) {
+      out = { ...out, [toe]: target } as Record<JointId3, Vec3>;
+      out = solve(out, scale) as Record<JointId3, Vec3>;
+    }
+    return { pose: out, limited: false };
+  }
+
+  if (BONE[joint].group === 'spine' || joint === 'head') {
+    const parent = BONE[joint].parent;
+    if (!parent) return { pose, limited: false };
+    const pivot = pose[parent];
+    const d0 = vsub(pose[joint], pivot);
+    const d1 = vsub(target, pivot);
+    if (vlen(d0) < 1e-3 || vlen(d1) < 1e-3) return { pose, limited: false };
+    const limit = joint === 'head' ? 0.6 : 1.0;
+    const cos = Math.max(-1, Math.min(1, vdot(d0, d1) / (vlen(d0) * vlen(d1))));
+    let angle = Math.acos(cos);
+    const limited = angle > limit;
+    if (limited) angle = limit;
+    const axis = vcross(d0, d1);
+    if (vlen(axis) < 1e-4) return { pose, limited };
+    return { pose: solve(rotatePose(pose, axis, angle, pivot), scale), limited };
+  }
+
+  const out = { ...pose, [joint]: target } as Record<JointId3, Vec3>;
+  return { pose: solve(out, scale), limited: false };
+}
+
+/** Shift a pose so its lowest joint sits at floor height. */
+export function groundPose(pose: Pose3, floor = 0.02): Pose3 {
+  let min = Infinity;
+  for (const n of JOINTS3) min = Math.min(min, pose[n].y);
+  return translatePose(pose, vec(0, floor - min, 0));
+}
+
 export interface Balance {
   readonly support: Support;
   readonly contacts: number;
