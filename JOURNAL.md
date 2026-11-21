@@ -169,3 +169,10 @@
 - Honest gaps: `MoveStore` and the three real stages are still 2D-angle based — a real port must migrate the store and its consumers, not swap only the Stage; no `.move.json` round-trip, no physics; native viewport is a fallback
 - Committed locally on `main`; no push — publishing stays an owner gate
 
+
+## 2026-11-21 (rig 3d port · slice 3a · store-facing verdict core)
+- Owner "Continue till fully finished" — carrying the approved 3D rig into the three real stages; this slice is the pure-core prerequisite
+- `rig3d.ts` gains `TestStatus`, `Verdict3`, `judge()` and `posesEqual()` — the shared verdict vocabulary (`limits ok` / `infeasible · vertebra past limit` / `no support`) and whole-pose staleness check the migrated store and gallery will read
+- Verdict stays a static CoM/support test plus the spine-limit flag: no physics, no claim of holds, slips or falls
+- Verified `npm run typecheck` exit 0 — pure additive change, no consumer touched yet
+- Committed locally on `main`; no push — publishing stays an owner gate

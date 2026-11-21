@@ -379,3 +379,32 @@ export function staticBalance(pose: Pose3, scale: RigScale = NEUTRAL): Balance {
     holds: grounded.length > 0 && distance < 0.22,
   };
 }
+
+/* ---------------- store-facing verdict + equality ---------------- */
+
+export type TestStatus = 'untested' | 'stale' | 'passed' | 'failed';
+
+export interface Verdict3 {
+  readonly status: 'limits ok' | 'infeasible' | 'no support';
+  readonly cause: string;
+}
+
+/** Static verdict from the balance test and the spine-limit flag. No physics. */
+export function judge(pose: Pose3, scale: RigScale, limited: boolean): Verdict3 {
+  if (limited) return { status: 'infeasible', cause: 'vertebra past limit' };
+  const balance = staticBalance(pose, scale);
+  if (balance.support === 'flight') return { status: 'no support', cause: 'no grounded contact' };
+  return { status: 'limits ok', cause: 'static CoM inside support' };
+}
+
+/** Whole-pose equality with a small tolerance, used to mark a tested pose stale. */
+export function posesEqual(a: Pose3, b: Pose3, eps = 1e-4): boolean {
+  for (const name of JOINTS3) {
+    const p = a[name];
+    const q = b[name];
+    if (Math.abs(p.x - q.x) > eps || Math.abs(p.y - q.y) > eps || Math.abs(p.z - q.z) > eps) {
+      return false;
+    }
+  }
+  return true;
+}
