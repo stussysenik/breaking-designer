@@ -176,3 +176,14 @@
 - Verdict stays a static CoM/support test plus the spine-limit flag: no physics, no claim of holds, slips or falls
 - Verified `npm run typecheck` exit 0 — pure additive change, no consumer touched yet
 - Committed locally on `main`; no push — publishing stays an owner gate
+
+## 2026-11-21 (rig 3d port · slice 3b · stage migration)
+- Owner "Continue till fully finished" — finishing the port so there is no dual 2D/3D path: the shared store and all three real stages now consume the 3D core directly; `app/rig3d.tsx` stays unchanged as the verified staging proof
+- `MoveStore.tsx` rewritten to hold `Pose3` + `RigScale`: `applyDrag` runs IK through `dragJoint`, keyframes store their `verdict`, and `setSource` was fixed; `Stage.tsx` is now a thin `Viewport3` adapter with support/COM/limited overlays; `Inspector.tsx` edits world xyz with cm nudge and Test/Keep/Undo/Reset
+- `index.tsx` rewired with transport (Play/Pause, ±5%, 8 seek ticks); `gallery.tsx` names changed joints in world space and reads `key.verdict`; `settings.tsx` is 01–05 sections with body/pose/source; `zones.ts` copy moved to 3D wording; orphaned `figure.ts` deleted, no remaining imports
+- Store migration is atomic by necessity — shared TS types mean typecheck cannot pass until every 2D consumer is migrated, so this slice lands as one change
+- Verified `npm run typecheck` exit 0 (no `export:web` script exists — `check` is typecheck and `web` starts the dev server; an earlier export:web claim is stale). Real Chrome 1440×900, zero page errors: `canvasCount=1`, `canvasSize=[803,534]`, `handleSelected=true`, drag `worldBefore=[+0.00,+1.14,+0.00]` → `worldAfter=[+0.38,+1.40,−0.16]` (`dragChanged=true`), `tested=true`, `keepEnabled=true`, `keysBefore=0` → `keysAfter=1`, playhead `42` → `60` → `100`, `sharedBodySource=true`, `sharedNudge=true`, `galleryHasNoEmpty=true`, `galleryRowVerdict=true`, `galleryKeys=1`, `gallerySharedName=true`, `loadedBackInEditor=true`, `errors=[]`
+- Earlier assertion misses were script bugs: RN-web uppercases `uppercase` text and radios carry no `aria-checked` — assertions made case-insensitive and behavior verified instead; no UI defect
+- Captures: `docs/mocks/2026-11-21-stages/shot-editor-3d.png`, `shot-settings-3d.png`, `shot-gallery-3d.png`
+- Honest gaps unchanged: verdict is a static CoM/support test plus the spine-limit flag, no physics; no `.move.json` round-trip; native viewport is a fallback
+- Committed locally on `main`; no push — publishing stays an owner gate

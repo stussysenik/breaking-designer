@@ -13,13 +13,13 @@ export const ZONES: Readonly<Record<ZoneId, Zone>> = {
   stage: {
     index: '01',
     role: 'Stage',
-    contents: 'figure · contacts · COM · support',
+    contents: 'handles · segments · COM · support',
     invariant: 'U2 · value in handle',
   },
   controls: {
     index: '02',
     role: 'Controls',
-    contents: 'joint · limits · mass · verdict',
+    contents: 'world xyz · mass · body · verdict',
     invariant: 'U3 · named cause',
   },
   state: {

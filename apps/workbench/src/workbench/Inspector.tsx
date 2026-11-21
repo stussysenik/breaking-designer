@@ -1,18 +1,30 @@
-import { Hairline, Text, useTheme } from '@move/design';
-import { Button } from '@move/design';
+import { Button, Hairline, Text, useTheme } from '@move/design';
 import { View } from 'react-native';
-import { LIMITS, type JointId, type Pose, type Verdict } from './figure';
-
-export type TestStatus = 'untested' | 'stale' | 'passed' | 'failed';
+import {
+  BONE,
+  bodyMass,
+  vec,
+  type JointId3,
+  type Pose3,
+  type RigScale,
+  type TestStatus,
+  type Vec3,
+  type Verdict3,
+} from './rig3d';
+import type { BodyName } from './rigFixtures';
 
 export interface InspectorProps {
-  readonly pose: Pose;
-  readonly selected: JointId | null;
+  readonly pose: Pose3;
+  readonly scale: RigScale;
+  readonly selected: JointId3 | null;
   readonly status: TestStatus;
-  readonly verdict: Verdict;
+  readonly verdict: Verdict3;
   readonly count: number;
   readonly nudgeStep: number;
-  readonly onNudge: (delta: number) => void;
+  readonly body: BodyName;
+  readonly height: number;
+  readonly source: 'author' | 'video';
+  readonly onNudge: (delta: Vec3) => void;
   readonly onReset: () => void;
   readonly onUndo: () => void;
   readonly undoDepth: number;
@@ -20,26 +32,28 @@ export interface InspectorProps {
   readonly onKeep: () => void;
 }
 
-function formatAngle(value: number): string {
-  const rounded = Math.round(value);
-  return `${rounded > 0 ? '+' : ''}${rounded}°`;
-}
+const f2 = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(2)}`;
+const cm = (step: number): string => `${Math.round(step * 100)}cm`;
 
 const STATUS_COPY: Readonly<Record<TestStatus, string>> = {
   untested: 'Untested · press Test',
   stale: 'Pose changed · re-test',
-  passed: 'Tested · limits pass',
-  failed: 'Tested · this pose fails',
+  passed: 'Tested · static balance ok',
+  failed: 'Tested · static balance fails',
 };
 
-/** Controls own one joint at a time; the value shown is the value in the file. */
+/** Controls own one joint at a time; the value shown is the world value in the pose. */
 export function Inspector({
   pose,
+  scale,
   selected,
   status,
   verdict,
   count,
   nudgeStep,
+  body,
+  height,
+  source,
   onNudge,
   onReset,
   onUndo,
@@ -48,68 +62,55 @@ export function Inspector({
   onKeep,
 }: InspectorProps) {
   const theme = useTheme();
-  const limit = selected ? LIMITS[selected] : null;
-  const value = selected ? pose[selected] : 0;
-  const fraction = limit
-    ? Math.min(1, Math.max(0, (value - limit.min) / (limit.max - limit.min)))
-    : 0;
+  const bone = selected ? BONE[selected] : null;
+  const current = selected ? pose[selected] : null;
   const blocked = verdict.status !== 'limits ok';
+  const step = cm(nudgeStep);
 
   return (
     <View style={{ flex: 1, gap: theme.space[4] }}>
-      {selected && limit ? (
+      {bone && current && selected ? (
         <>
           <View>
             <Text variant="micro" tone="textMuted" uppercase>
               Joint
             </Text>
             <Text variant="title" style={{ marginTop: theme.space[1] }}>
-              {limit.label}
-            </Text>
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-            <Text variant="heading" tabular>
-              {formatAngle(value)}
+              {bone.name}
             </Text>
             <Text variant="caption" tone="textMuted" tabular>
-              {limit.min} … {limit.max}°
+              {bone.group} · {bodyMass(bone, scale).toFixed(1)} kg · length {(bone.length * scale.limb * scale.height).toFixed(2)} m
             </Text>
           </View>
 
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{ height: 12, justifyContent: 'center' }}
-          >
-            <View style={{ height: theme.layout.hairline, backgroundColor: theme.colors.border }} />
-            <View
-              style={{
-                position: 'absolute',
-                left: `${fraction * 100}%`,
-                width: theme.layout.focusRingWidth,
-                height: 12,
-                backgroundColor: blocked ? theme.colors.accent : theme.colors.text,
-              }}
-            />
-            <View
-              style={{
-                position: 'absolute',
-                left: 0,
-                width: `${fraction * 100}%`,
-                height: theme.layout.hairline,
-                backgroundColor: blocked ? theme.colors.accent : theme.colors.borderStrong,
-              }}
-            />
+          <View style={{ gap: theme.space[1] }}>
+            <Text variant="micro" tone="textMuted" uppercase>
+              World position · metres
+            </Text>
+            <View style={{ flexDirection: 'row', gap: theme.space[3] }}>
+              <Text variant="heading" tabular>X {f2(current.x)}</Text>
+              <Text variant="heading" tabular>Y {f2(current.y)}</Text>
+              <Text variant="heading" tabular>Z {f2(current.z)}</Text>
+            </View>
           </View>
 
-          <Text variant="caption" tone="textMuted" tabular>
-            mass {limit.massKg.toFixed(1)} kg · {limit.editable ? 'editable' : 'fixed'}
-          </Text>
-
-          <View style={{ flexDirection: 'row', gap: theme.space[2] }}>
-            <Button label={`−${nudgeStep}°`} variant="outline" style={{ flex: 1 }} onPress={() => onNudge(-nudgeStep)} disabled={!limit.editable} />
-            <Button label={`+${nudgeStep}°`} variant="outline" style={{ flex: 1 }} onPress={() => onNudge(nudgeStep)} disabled={!limit.editable} />
+          <View style={{ gap: theme.space[1] }}>
+            {(['x', 'y', 'z'] as const).map((axis) => (
+              <View key={axis} style={{ flexDirection: 'row', gap: theme.space[2] }}>
+                <Button
+                  label={`${axis.toUpperCase()} −${step}`}
+                  variant="outline"
+                  style={{ flex: 1 }}
+                  onPress={() => onNudge(vec(axis === 'x' ? -nudgeStep : 0, axis === 'y' ? -nudgeStep : 0, axis === 'z' ? -nudgeStep : 0))}
+                />
+                <Button
+                  label={`${axis.toUpperCase()} +${step}`}
+                  variant="outline"
+                  style={{ flex: 1 }}
+                  onPress={() => onNudge(vec(axis === 'x' ? nudgeStep : 0, axis === 'y' ? nudgeStep : 0, axis === 'z' ? nudgeStep : 0))}
+                />
+              </View>
+            ))}
           </View>
         </>
       ) : (
@@ -121,10 +122,21 @@ export function Inspector({
             Nothing selected
           </Text>
           <Text variant="caption" tone="textMuted" style={{ marginTop: theme.space[2] }}>
-            Pick a handle on the figure. Every handle shows the value it holds.
+            Drag a handle in the stage. Every handle shows the world value it holds.
           </Text>
         </View>
       )}
+
+      <Hairline />
+
+      <View style={{ gap: theme.space[1] }}>
+        <Text variant="micro" tone="textMuted" uppercase>
+          Body · source
+        </Text>
+        <Text variant="label" tabular>
+          {body} · {height.toFixed(2)} · {source}
+        </Text>
+      </View>
 
       <Hairline />
 
@@ -157,7 +169,7 @@ export function Inspector({
       />
 
       <Text variant="micro" tone="textSubtle" uppercase>
-        Wireframe check · limits only, not physics
+        Static balance · no physics
       </Text>
     </View>
   );

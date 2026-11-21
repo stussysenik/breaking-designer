@@ -5,27 +5,28 @@ import { Button, Hairline, Stat, Text, useTheme } from '@move/design';
 import { StageHeader } from '../src/shell/StageHeader';
 import { useMove } from '../src/state/MoveStore';
 import {
-  EDITABLE_JOINTS,
-  LIMITS,
+  JOINTS3,
   REST,
-  check,
-  type Pose,
-} from '../src/workbench/figure';
+  type Pose3,
+  type RigScale,
+  type Vec3,
+} from '../src/workbench/rig3d';
+import { rigScaleFor } from '../src/workbench/rigFixtures';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-function angle(value: number): string {
-  const rounded = Math.round(value);
-  return `${rounded > 0 ? '+' : ''}${rounded}°`;
-}
+const distance = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Names the joints that actually moved, so a row reads as a pose, not bytes. */
-function describePose(pose: Pose): string {
-  const changed = EDITABLE_JOINTS.filter((id) => pose[id] !== REST[id]);
+function describePose(pose: Pose3, scale: RigScale): string {
+  const changed = JOINTS3
+    .map((id) => ({ id, amount: distance(pose[id], REST[id]) * scale.limb * scale.height }))
+    .filter((joint) => joint.amount > 0.02)
+    .sort((a, b) => b.amount - a.amount);
   if (changed.length === 0) return 'rest pose';
   const names = changed
     .slice(0, 3)
-    .map((id) => `${LIMITS[id].label} ${angle(pose[id])}`)
+    .map((joint) => `${joint.id} ${joint.amount.toFixed(2)}m`)
     .join(' · ');
   return changed.length > 3 ? `${names} · +${changed.length - 3} joints` : names;
 }
@@ -83,7 +84,7 @@ export default function GalleryStage() {
       ) : (
         <View>
           {move.keys.map((key) => {
-            const verdict = check(key.pose);
+            const description = describePose(key.pose, rigScaleFor(key.body, key.height));
             return (
               <Pressable
                 key={key.count}
@@ -92,7 +93,7 @@ export default function GalleryStage() {
                   router.push('/');
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={`Load count ${key.count}: ${describePose(key.pose)}`}
+                accessibilityLabel={`Load count ${key.count}: ${description}`}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -105,9 +106,9 @@ export default function GalleryStage() {
                   {pad(key.count)}
                 </Text>
                 <View style={{ flex: 1 }}>
-                  <Text variant="label">{describePose(key.pose)}</Text>
-                  <Text variant="caption" tone={verdict.status === 'limits ok' ? 'textMuted' : 'accent'}>
-                    {verdict.status}
+                  <Text variant="label">{description}</Text>
+                  <Text variant="caption" tone={key.verdict.status === 'limits ok' ? 'textMuted' : 'accent'}>
+                    {key.verdict.status}
                   </Text>
                 </View>
                 <Text variant="micro" tone="textSubtle" uppercase>

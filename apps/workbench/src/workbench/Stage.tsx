@@ -1,212 +1,132 @@
-import { useState } from 'react';
-import { Pressable, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
-import { focusRing, readInteractionState, Text, useTheme } from '@move/design';
-import {
-  BONES,
-  EDITABLE_JOINTS,
-  FLOOR_Y,
-  LIMITS,
-  centerOfMass,
-  contacts,
-  jointPoints,
-  violations,
-  type JointId,
-  type Pose,
-} from './figure';
-
-/** The viewBox is the stage's ground truth; the screen scales it, never rewrites it. */
-const VIEW = { x: 80, y: 0, w: 240, h: 500 } as const;
-const TARGET = 44;
+/**
+ * Stage zone: a thin adapter over Viewport3. No pose math lives here — the
+ * viewport owns camera and picking, the store owns the pose and the verdict.
+ */
+import { View } from 'react-native';
+import { Text, useTheme } from '@move/design';
+import { Viewport3 } from './Viewport3';
+import { BONE, type JointId3, type Pose3, type RigScale, type Vec3 } from './rig3d';
 
 export interface StageProps {
-  readonly pose: Pose;
-  readonly selected: JointId | null;
-  readonly onSelect: (id: JointId) => void;
+  readonly pose: Pose3;
+  readonly scale: RigScale;
+  readonly selected: JointId3 | null;
+  readonly source: 'author' | 'video';
+  readonly track: readonly Vec3[];
+  readonly showSpine: boolean;
+  readonly showTrail: boolean;
+  readonly showGhosts: boolean;
+  readonly com: Vec3;
+  readonly support: string;
+  readonly holds: boolean;
+  readonly limited: boolean;
+  readonly onSelect: (id: JointId3) => void;
+  readonly onPose: (pose: Pose3, limited: boolean) => void;
 }
 
-function formatAngle(value: number): string {
-  const rounded = Math.round(value);
-  return `${rounded > 0 ? '+' : ''}${rounded}°`;
-}
+const f2 = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(2)}`;
+const metres = (p: Vec3): string => `${f2(p.x)} ${f2(p.y)} ${f2(p.z)} m`;
 
-export function Stage({ pose, selected, onSelect }: StageProps) {
+/** The value a handle holds is its world position, not an angle. */
+export function Stage({
+  pose,
+  scale,
+  selected,
+  source,
+  track,
+  showSpine,
+  showTrail,
+  showGhosts,
+  com,
+  support,
+  holds,
+  limited,
+  onSelect,
+  onPose,
+}: StageProps) {
   const theme = useTheme();
-  const [box, setBox] = useState({ w: 0, h: 0 });
-
-  const points = jointPoints(pose);
-  const bad = violations(pose);
-  const com = centerOfMass(points);
-  const grounded = contacts(points);
-  const supportLabel =
-    grounded.length === 2
-      ? 'Support · both feet'
-      : grounded.length === 1
-        ? `Support · ${grounded[0] === 'L' ? 'left' : 'right'} foot`
-        : 'Support · none';
-  const scale = Math.min(box.w / VIEW.w, box.h / VIEW.h, 1.5);
-  const originX = (box.w - VIEW.w * scale) / 2;
-  const originY = (box.h - VIEW.h * scale) / 2;
-
-  const project = (x: number, y: number) => ({
-    left: originX + (x - VIEW.x) * scale,
-    top: originY + (y - VIEW.y) * scale,
-  });
-
-  const onLayout = (event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    setBox({ w: width, h: height });
-  };
-
-  const annotated = selected ? points[selected] : null;
-  const selectedAt = selected ? project(annotated?.x ?? 0, annotated?.y ?? 0) : null;
+  const current = selected ? pose[selected] : null;
 
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
-      <View style={{ flex: 1, minHeight: 0 }} onLayout={onLayout}>
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}
-        preserveAspectRatio="xMidYMid meet"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
+      <View
+        style={{
+          flex: 1,
+          minHeight: 0,
+          borderWidth: theme.layout.hairline,
+          borderColor: theme.colors.border,
+          borderRadius: theme.radii.xs,
+          overflow: 'hidden',
+        }}
       >
-        <Line
-          x1={VIEW.x + 10}
-          y1={FLOOR_Y}
-          x2={VIEW.x + VIEW.w - 10}
-          y2={FLOOR_Y}
-          stroke={theme.colors.border}
-          strokeWidth={1}
+        <Viewport3
+          pose={pose}
+          scale={scale}
+          selected={selected}
+          track={track}
+          showSpine={showSpine}
+          showTrail={showTrail}
+          showGhosts={showGhosts}
+          onSelect={onSelect}
+          onPose={onPose}
         />
 
-        {BONES.map(([a, b]) => (
-          <Line
-            key={`${a}-${b}`}
-            x1={points[a].x}
-            y1={points[a].y}
-            x2={points[b].x}
-            y2={points[b].y}
-            stroke={theme.colors.text}
-            strokeWidth={6}
-            strokeLinecap="round"
-          />
-        ))}
-
-        {/* Support: drawn only where a foot is actually on the floor. */}
-        {grounded.length === 2 ? (
-          <Line
-            x1={points.ankleL.x}
-            y1={FLOOR_Y - 2}
-            x2={points.ankleR.x}
-            y2={FLOOR_Y - 2}
-            stroke={theme.colors.text}
-            strokeWidth={3}
-            strokeLinecap="butt"
-          />
-        ) : null}
-        {grounded.map((side) => {
-          const x = side === 'L' ? points.ankleL.x : points.ankleR.x;
-          return (
-            <Line
-              key={side}
-              x1={x - (grounded.length === 1 ? 12 : 0)}
-              y1={FLOOR_Y - 2}
-              x2={x + (grounded.length === 1 ? 12 : 0)}
-              y2={FLOOR_Y - 2}
-              stroke={theme.colors.text}
-              strokeWidth={3}
-            />
-          );
-        })}
-
-        <Circle cx={points.head.x} cy={points.head.y} r={22} fill={theme.colors.canvas} stroke={theme.colors.text} strokeWidth={2} />
-
-        {(['wristL', 'wristR', 'ankleL', 'ankleR'] as const).map((id) => (
-          <Circle key={id} cx={points[id].x} cy={points[id].y} r={3.5} fill={theme.colors.text} />
-        ))}
-
-        {EDITABLE_JOINTS.map((id) => {
-          const point = points[id];
-          const over = bad.some((item) => item.id === id);
-          const active = selected === id;
-          const tone = active || over ? theme.colors.accent : theme.colors.text;
-          return (
-            <Circle
-              key={id}
-              cx={point.x}
-              cy={point.y}
-              r={active ? 8 : 5}
-              fill={active ? theme.colors.accent : theme.colors.canvas}
-              stroke={tone}
-              strokeWidth={active ? 0 : 2}
-            />
-          );
-        })}
-
-        {/* Centre of mass: mass-weighted centroid, marked as a cross, not a dot. */}
-        <Line x1={com.x - 6} y1={com.y} x2={com.x + 6} y2={com.y} stroke={theme.colors.textMuted} strokeWidth={1.2} />
-        <Line x1={com.x} y1={com.y - 6} x2={com.x} y2={com.y + 6} stroke={theme.colors.textMuted} strokeWidth={1.2} />
-        <Rect x={com.x + 7} y={com.y - 13} width={28} height={13} fill={theme.colors.canvas} />
-        <SvgText x={com.x + 9} y={com.y - 3} fontSize={10} fill={theme.colors.textMuted}>
-          COM
-        </SvgText>
-      </Svg>
-
-      {EDITABLE_JOINTS.map((id) => {
-        const point = project(points[id].x, points[id].y);
-        const limit = LIMITS[id];
-        const over = bad.find((item) => item.id === id);
-        return (
-          <Pressable
-            key={id}
-            accessibilityRole="button"
-            accessibilityLabel={`${limit.label}, ${formatAngle(pose[id])}, range ${limit.min} to ${limit.max} degrees, ${limit.massKg} kilograms`}
-            accessibilityState={{ selected: selected === id }}
-            onPress={() => onSelect(id)}
-            style={(state) => [
-              {
-                position: 'absolute',
-                width: TARGET,
-                height: TARGET,
-                borderRadius: TARGET / 2,
-                left: point.left - TARGET / 2,
-                top: point.top - TARGET / 2,
-                opacity: readInteractionState(state).hovered ? 0.72 : 1,
-              },
-              focusRing(theme, readInteractionState(state).focused),
-            ]}
-          />
-        );
-      })}
-
-      {selected && selectedAt ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            ...(selectedAt.left < box.w / 2
-              ? { right: box.w - selectedAt.left + 12 }
-              : { left: selectedAt.left + 12 }),
-            top: selectedAt.top - 28,
-            paddingHorizontal: theme.space[1],
-            backgroundColor: theme.colors.canvas,
-          }}
-        >
-          <Text variant="label" tone={bad.some((i) => i.id === selected) ? 'accent' : 'text'} tabular>
-            {formatAngle(pose[selected])}
+        <View style={{ position: 'absolute', left: theme.space[3], top: theme.space[2] }} pointerEvents="none">
+          <Text variant="micro" tone="textSubtle" uppercase>
+            Support
+          </Text>
+          <Text variant="title" style={{ color: '#d8dbdd' }}>
+            {support}
+          </Text>
+          <Text variant="caption" style={{ color: '#a8afb4' }} tabular>
+            CoM {f2(com.x)} · {f2(com.z)} · {holds ? 'inside' : 'outside'}
           </Text>
         </View>
-      ) : null}
+
+        {current && selected ? (
+          <View style={{ position: 'absolute', right: theme.space[3], top: theme.space[2] }} pointerEvents="none">
+            <Text variant="micro" tone="textSubtle" uppercase>
+              {BONE[selected].group} · {BONE[selected].name}
+            </Text>
+            <Text variant="label" style={{ color: '#d8dbdd' }} tabular>
+              {metres(current)}
+            </Text>
+          </View>
+        ) : null}
+
+        {limited ? (
+          <View style={{ position: 'absolute', left: 0, right: 0, top: theme.space[2], alignItems: 'center' }} pointerEvents="none">
+            <Text variant="micro" tone="accent" uppercase>
+              vertebra past limit
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={{ position: 'absolute', left: theme.space[3], bottom: theme.space[2] }} pointerEvents="none">
+          <Text variant="micro" style={{ color: '#8d959b' }} uppercase>
+            {source === 'video' ? 'fixture clip · not mocap' : 'procedural pose · not mocap'}
+          </Text>
+        </View>
+        <View style={{ position: 'absolute', right: theme.space[3], bottom: theme.space[2] }} pointerEvents="none">
+          <Text variant="micro" style={{ color: '#8d959b' }}>
+            drag joint · space orbit · wheel zoom
+          </Text>
+        </View>
       </View>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.space[2], paddingTop: theme.space[1] }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          gap: theme.space[2],
+          paddingTop: theme.space[1],
+        }}
+      >
         <Text variant="micro" tone="textSubtle" uppercase>
           COM · mass centroid
         </Text>
         <Text variant="micro" tone="textSubtle" uppercase>
-          {supportLabel}
+          Support · {support}
         </Text>
       </View>
     </View>

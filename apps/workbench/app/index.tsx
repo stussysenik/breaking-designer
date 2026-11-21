@@ -1,6 +1,6 @@
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Box, Hairline, Stat, Text, useTheme } from '@move/design';
+import { Box, Button, Hairline, Stat, Text, useTheme } from '@move/design';
 import { useMove } from '../src/state/MoveStore';
 import { Inspector } from '../src/workbench/Inspector';
 import { Stage } from '../src/workbench/Stage';
@@ -83,7 +83,22 @@ export default function EditorStage() {
           onPress={() => move.setZone(move.zone === 'stage' ? null : 'stage')}
         />
       ) : null}
-      <Stage pose={move.pose} selected={move.selected} onSelect={move.selectJoint} />
+      <Stage
+        pose={move.pose}
+        scale={move.scale}
+        selected={move.selected}
+        source={move.source}
+        track={move.track}
+        showSpine={move.showSpine}
+        showTrail={move.showTrail}
+        showGhosts={move.showGhosts}
+        com={move.com}
+        support={move.support}
+        holds={move.holds}
+        limited={move.limited}
+        onSelect={move.selectJoint}
+        onPose={move.applyDrag}
+      />
     </View>
   );
 
@@ -98,11 +113,15 @@ export default function EditorStage() {
       ) : null}
       <Inspector
         pose={move.pose}
+        scale={move.scale}
         selected={move.selected}
         status={move.status}
         verdict={move.verdict}
         count={move.count}
         nudgeStep={move.nudgeStep}
+        body={move.body}
+        height={move.height}
+        source={move.source}
         onNudge={move.nudgeJoint}
         onReset={move.reset}
         onUndo={move.undo}
@@ -128,8 +147,44 @@ export default function EditorStage() {
         horizontal={!wide}
         onSelect={move.selectCount}
       />
-      <Text variant="micro" tone="textSubtle" uppercase style={{ paddingTop: theme.space[2] }}>
-        Playhead {pad(move.count)} · 8
+      <View style={{ flexDirection: 'row', gap: theme.space[1], paddingTop: theme.space[2] }}>
+        <Button
+          label={move.playing ? 'Pause' : 'Play'}
+          variant="outline"
+          style={{ flex: 1 }}
+          onPress={() => move.setPlaying(!move.playing)}
+        />
+        <Button label="−5%" variant="quiet" onPress={() => move.setPlayhead(move.playhead - 0.05)} />
+        <Button label="+5%" variant="quiet" onPress={() => move.setPlayhead(move.playhead + 0.05)} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: theme.space[1], paddingTop: theme.space[1] }}>
+        {Array.from({ length: 8 }, (_, i) => {
+          const u = i / 7;
+          const active = Math.abs(move.playhead - u) < 0.07;
+          return (
+            <Pressable
+              key={i}
+              accessibilityRole="button"
+              accessibilityLabel={`Seek ${Math.round(u * 100)} percent`}
+              onPress={() => move.setPlayhead(u)}
+              style={{
+                flex: 1,
+                height: theme.layout.controlHeight,
+                justifyContent: 'flex-end',
+                borderBottomWidth: active ? 2 : theme.layout.hairline,
+                borderColor: active ? theme.colors.accent : theme.colors.border,
+                opacity: move.playhead >= u - 0.07 ? 1 : 0.5,
+              }}
+            >
+              <Text variant="micro" tone={active ? 'accent' : 'textSubtle'} tabular>
+                {i + 1}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text variant="micro" tone="textSubtle" uppercase style={{ paddingTop: theme.space[1] }}>
+        Playhead {(move.playhead * 100).toFixed(0)}% · {move.source}
       </Text>
     </View>
   );

@@ -139,15 +139,71 @@ export default function SettingsStage() {
           </Row>
         </Section>
 
-        <Section index="02" title="Controls">
-          <Row label="Nudge step" hint="Degrees per press in the editor">
-            <View style={{ flexDirection: 'row' }}>
-              {[5, 10, 15].map((step) => (
+        <Section index="02" title="Body">
+          <Row label="Preset" hint="Length, girth and mass drive the centre of mass">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {move.bodyNames.map((name) => (
                 <Choice
-                  key={step}
-                  label={`${step}°`}
-                  active={move.nudgeStep === step}
-                  onPress={() => move.setNudgeStep(step)}
+                  key={name}
+                  label={name}
+                  active={move.body === name}
+                  onPress={() => move.setBody(name)}
+                />
+              ))}
+            </View>
+          </Row>
+          <Hairline />
+          <Row label="Height" hint="Body scale in metres">
+            <View style={{ flexDirection: 'row' }}>
+              {[0.9, 1, 1.1].map((value) => (
+                <Choice
+                  key={value}
+                  label={value.toFixed(2)}
+                  active={Math.abs(move.height - value) < 0.01}
+                  onPress={() => move.setHeight(value)}
+                />
+              ))}
+            </View>
+          </Row>
+        </Section>
+
+        <Section index="03" title="Pose">
+          <Row label="Named move" hint="Loads a fixture pose into the editor">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {move.moveNames.map((name) => (
+                <Choice
+                  key={name}
+                  label={name}
+                  active={move.moveName === name}
+                  onPress={() => move.loadMove(name)}
+                />
+              ))}
+            </View>
+          </Row>
+          <Hairline />
+          <Row label="Source" hint="World clip plays the fixture track">
+            <View style={{ flexDirection: 'row' }}>
+              {(['author', 'video'] as const).map((value) => (
+                <Choice
+                  key={value}
+                  label={value === 'author' ? 'Authored' : 'World clip'}
+                  active={move.source === value}
+                  onPress={() => move.setSource(value)}
+                />
+              ))}
+            </View>
+          </Row>
+        </Section>
+
+        <Section index="04" title="Controls">
+          <Row label="Nudge step" hint="Centimetres per press in the editor">
+            <View style={{ flexDirection: 'row' }}>
+              {[2, 4, 8].map((cm) => (
+                <Choice
+                  key={cm}
+                  label={`${cm}cm`}
+                  active={Math.round(move.nudgeStep * 100) === cm}
+                  onPress={() => move.setNudgeStep(cm / 100)}
                 />
               ))}
             </View>
@@ -167,7 +223,7 @@ export default function SettingsStage() {
           </Row>
         </Section>
 
-        <Section index="03" title="Appearance">
+        <Section index="05" title="Appearance">
           <Row label="Theme" hint="Light is the base; dark is a variant">
             <View style={{ flexDirection: 'row' }}>
               {(['light', 'dark'] as const).map((value) => (
